@@ -1,4 +1,4 @@
-/* Lab 02 — Interactive RFC 3550 RTP Header Bit-Ruler, SDP/DTMF Matcher & Jitter/MOS Simulator
+/* Lab 02 — Interactive RTP Header Bit-Ruler, SDP/DTMF Matcher & Jitter Buffer / MOS Simulator
  * Pure local JS; zero external dependencies.
  * Verifies Module 02 labChallenge:
  *   Under Network Jitter >= 35 ms and WAN Delay >= 45 ms, tune Jitter Buffer so:
@@ -33,20 +33,20 @@
       marker: 0,
       pt: 0,
       ssrc: '0x4A91C0E2',
-      eventNote: 'Normal 20 ms G.711 speech frame',
+      eventNote: 'Steady 20 ms G.711 speech slice',
       selected: 'ts'
     };
 
     const getFields = () => [
-      { id: 'v', row: 0, startBit: 0, bits: 2, label: 'V', val: '2', title: 'Version (2 bits · bits 0–1)', desc: 'Always 2 for RFC 3550 RTP. Helps demultiplex RTP from STUN and DTLS on shared UDP ports.' },
-      { id: 'p', row: 0, startBit: 2, bits: 1, label: 'P', val: '0', title: 'Padding (1 bit · bit 2)', desc: 'Set to 1 when trailing padding bytes follow the payload.' },
-      { id: 'x', row: 0, startBit: 3, bits: 1, label: 'X', val: '0', title: 'Extension (1 bit · bit 3)', desc: 'Set to 1 when a header extension follows the fixed 12-byte header (such as RFC 6464 audio level).' },
-      { id: 'cc', row: 0, startBit: 4, bits: 4, label: 'CC', val: '0', title: 'CSRC count (4 bits · bits 4–7)', desc: 'Count of 32-bit Contributing Source (CSRC) IDs added by a conference mixer (0 for direct calls).' },
-      { id: 'm', row: 0, startBit: 8, bits: 1, label: 'M', val: String(pkt.marker), title: 'Marker (1 bit · bit 8)', desc: 'Set to 1 on the first audio packet after silence so an adaptive jitter buffer can resize safely.' },
-      { id: 'pt', row: 0, startBit: 9, bits: 7, label: 'PT', val: `${pkt.pt} (PCMU)`, title: 'Payload type (7 bits · bits 9–15)', desc: 'Names the SDP codec: static 0=PCMU, 8=PCMA, 9=G.722, 18=G.729; dynamic 96–127 (101=DTMF, 111=Opus).' },
-      { id: 'seq', row: 0, startBit: 16, bits: 16, label: 'Sequence number', val: String(pkt.seq), title: 'Sequence number (16 bits · bytes 2–3)', desc: 'Increments by +1 per sent RTP packet — never skips during DTX silence — so the receiver detects wire loss and reorders frames.' },
-      { id: 'ts', row: 1, startBit: 0, bits: 32, label: 'Timestamp (32-bit sample clock)', val: `${pkt.ts} (+${pkt.marker ? '8000 after 1s DTX' : '160 / 20ms'})`, title: 'Timestamp (32 bits · bytes 4–7)', desc: 'Sampling instant of the first payload byte at the codec clock rate (8,000 Hz -> +160 per 20 ms, or +8,000 after 1 s of DTX silence).' },
-      { id: 'ssrc', row: 2, startBit: 0, bits: 32, label: 'SSRC (Synchronization Source ID)', val: pkt.ssrc, title: 'SSRC (32 bits · bytes 8–11)', desc: 'Random 32-bit ID naming this stream so mixers and RTCP reports match stats to the right source.' }
+      { id: 'v', row: 0, startBit: 0, bits: 2, label: 'V', val: '2', title: 'Version (2 bits · bits 0–1)', desc: 'Always 2 for RTP (RFC 3550). Lets servers tell RTP packets apart from other traffic (like encryption handshakes or router probes) sharing the same UDP port.' },
+      { id: 'p', row: 0, startBit: 2, bits: 1, label: 'P', val: '0', title: 'Padding (1 bit · bit 2)', desc: 'Set to 1 only if extra filler bytes sit at the end of the packet (for example, to align encrypted blocks).' },
+      { id: 'x', row: 0, startBit: 3, bits: 1, label: 'X', val: '0', title: 'Extension (1 bit · bit 3)', desc: 'Set to 1 when optional metadata follows the fixed 12-byte stamp (like speaker volume level in conference rooms).' },
+      { id: 'cc', row: 0, startBit: 4, bits: 4, label: 'CC', val: '0', title: 'Contributing source count (4 bits · bits 4–7)', desc: 'How many extra speaker IDs a conference mixer attached (0 on a normal 1-on-1 call).' },
+      { id: 'm', row: 0, startBit: 8, bits: 1, label: 'M', val: String(pkt.marker), title: 'Marker bit (1 bit · bit 8)', desc: 'Flips to 1 on the very first packet after a quiet pause, telling the listener\'s waiting tray it is a safe moment to adjust depth.' },
+      { id: 'pt', row: 0, startBit: 9, bits: 7, label: 'PT', val: `${pkt.pt} (PCMU)`, title: 'Audio format ID / Payload type (7 bits · bits 9–15)', desc: 'Matches the SDP menu card: 0 = G.711 PCMU, 8 = PCMA, 9 = G.722, 18 = G.729; dynamic numbers 96–127 hold keypad events (101) and Opus (111).' },
+      { id: 'seq', row: 0, startBit: 16, bits: 16, label: 'Sequence number (packet counter)', val: String(pkt.seq), title: 'Sequence number (16 bits · bytes 2–3)', desc: 'Adds +1 for every packet sent — never skips during silent pauses — so the listener can put out-of-order packets back in line and spot real wire loss.' },
+      { id: 'ts', row: 1, startBit: 0, bits: 32, label: 'Timestamp (32-bit audio sample clock)', val: `${pkt.ts} (+${pkt.marker ? '8000 after 1s pause' : '160 / 20ms'})`, title: 'Timestamp (32 bits · bytes 4–7)', desc: 'Marks when the first audio sample in this packet was recorded (at 8,000 ticks/sec: +160 per 20 ms slice, or +8,000 after 1 second of silence).' },
+      { id: 'ssrc', row: 2, startBit: 0, bits: 32, label: 'SSRC (stream ID)', val: pkt.ssrc, title: 'Stream ID / SSRC (32 bits · bytes 8–11)', desc: 'Random 32-bit label identifying this speaker\'s audio stream so mixers and quality reports stay matched to the right voice.' }
     ];
 
     const render = () => {
@@ -115,7 +115,7 @@
 
       const active = fields.find((f) => f.id === pkt.selected) || fields[0];
       meta.textContent = `Packet #${pkt.count} · Seq ${pkt.seq} · TS ${pkt.ts} · M=${pkt.marker} · ${pkt.eventNote}`;
-      detail.innerHTML = `<strong>${active.title}:</strong> Value <code>${active.val}</code>. ${active.desc}`;
+      detail.innerHTML = `<strong>${active.title}:</strong> Currently <code>${active.val}</code>. ${active.desc}`;
     };
 
     document.getElementById('m2-btn-next-pkt')?.addEventListener('click', () => {
@@ -123,7 +123,7 @@
       pkt.seq += 1;
       pkt.ts += 160;
       pkt.marker = 0;
-      pkt.eventNote = 'Steady 20 ms speech frame (+1 Seq, +160 TS)';
+      pkt.eventNote = 'Steady 20 ms speech slice (+1 Seq, +160 TS)';
       render();
     });
 
@@ -133,7 +133,7 @@
       pkt.ts += 8000;
       pkt.marker = 1;
       pkt.selected = 'ts';
-      pkt.eventNote = '1.0 s DTX silence pause -> talk-spurt (+1 Seq, +8000 TS, M=1)';
+      pkt.eventNote = 'After 1.0 s quiet pause (DTX): +1 Seq, +8000 TS, M=1';
       render();
     });
 
@@ -142,7 +142,7 @@
       pkt.seq = 4100;
       pkt.ts = 32000;
       pkt.marker = 0;
-      pkt.eventNote = 'Normal 20 ms G.711 speech frame';
+      pkt.eventNote = 'Steady 20 ms G.711 speech slice';
       render();
     });
 
@@ -161,12 +161,12 @@
     if (!offerHost || !answerHost) return;
 
     const CATALOG = [
-      { pt: 111, name: 'Opus', rtpmap: '111 opus/48000/2', isDtmf: false },
-      { pt: 9, name: 'G.722', rtpmap: '9 G722/8000', isDtmf: false },
-      { pt: 0, name: 'PCMU', rtpmap: '0 PCMU/8000', isDtmf: false },
-      { pt: 8, name: 'PCMA', rtpmap: '8 PCMA/8000', isDtmf: false },
-      { pt: 18, name: 'G.729', rtpmap: '18 G729/8000', isDtmf: false },
-      { pt: 101, name: 'RFC 4733 DTMF', rtpmap: '101 telephone-event/8000', isDtmf: true }
+      { pt: 111, name: 'Opus', btnLabel: '111 Opus', rtpmap: '111 opus/48000/2', isDtmf: false },
+      { pt: 9, name: 'G.722', btnLabel: '9 G.722', rtpmap: '9 G722/8000', isDtmf: false },
+      { pt: 0, name: 'PCMU', btnLabel: '0 PCMU (classic G.711 μ-law)', rtpmap: '0 PCMU/8000', isDtmf: false },
+      { pt: 8, name: 'PCMA', btnLabel: '8 PCMA (G.711 A-law)', rtpmap: '8 PCMA/8000', isDtmf: false },
+      { pt: 18, name: 'G.729', btnLabel: '18 G.729', rtpmap: '18 G729/8000', isDtmf: false },
+      { pt: 101, name: 'Keypad events', btnLabel: '101 Keypad events', rtpmap: '101 telephone-event/8000', isDtmf: true }
     ];
 
     const offerSet = new Set([111, 0, 8, 101]);
@@ -188,7 +188,7 @@
           btn.type = 'button';
           btn.className = 'btn-toggle';
           btn.setAttribute('aria-pressed', String(set.has(c.pt)));
-          btn.textContent = `${c.pt} ${c.name}`;
+          btn.textContent = c.btnLabel;
           btn.addEventListener('click', () => {
             if (set.has(c.pt)) set.delete(c.pt);
             else set.add(c.pt);
@@ -205,19 +205,19 @@
       const commonAudio = offered.filter((c) => !c.isDtmf && answerSet.has(c.pt));
       const dtmfOk = offerSet.has(101) && answerSet.has(101);
 
-      offerPre.textContent = `# Alice INVITE SDP offer\n${formatSdp('alice', '198.51.100.12', 40000, offered.map((c) => c.pt))}`;
+      offerPre.textContent = `# Alice audio menu (inside INVITE SDP)\n${formatSdp('alice', '198.51.100.12', 40000, offered.map((c) => c.pt))}`;
 
       if (!commonAudio.length) {
-        statusEl.innerHTML = '<span class="chip" data-st="risk">488 Not Acceptable Here (0 shared codecs)</span>';
-        answerPre.textContent = '# Bob SIP response (RFC 3264 failure)\nSIP/2.0 488 Not Acceptable Here\nWarning: 305 "Incompatible media format — no shared audio codec"\n# Fix: enable a common codec or add a B2BUA transcoder';
+        statusEl.innerHTML = '<span class="chip" data-st="risk">488 Not Acceptable Here (no shared format)</span>';
+        answerPre.textContent = '# Bob rejects the call (no shared audio format)\nSIP/2.0 488 Not Acceptable Here\nWarning: 305 "Incompatible media format — zero codecs in common"\n# Fix: turn on a shared format or let a PBX bridge translate between them';
       } else {
         const chosen = commonAudio[0];
         const ansPts = commonAudio.map((c) => c.pt).concat(dtmfOk ? [101] : []);
         const dtmfBadge = dtmfOk
-          ? '<span class="chip" data-st="ok">Matched: ' + chosen.name + ' + RFC 4733 DTMF</span>'
-          : '<span class="chip" data-st="warn">Matched: ' + chosen.name + ' (no PT 101 DTMF)</span>';
+          ? '<span class="chip" data-st="ok">Matched: ' + chosen.name + ' + RFC 4733 keypad</span>'
+          : '<span class="chip" data-st="warn">Matched: ' + chosen.name + ' (no PT 101 keypad)</span>';
         statusEl.innerHTML = dtmfBadge;
-        answerPre.textContent = `# Bob 200 OK SDP answer (preferred: ${chosen.name})\n${formatSdp('bob', '203.0.113.44', 42010, ansPts)}`;
+        answerPre.textContent = `# Bob picks the first shared format (${chosen.name})\n${formatSdp('bob', '203.0.113.44', 42010, ansPts)}`;
       }
     };
 
@@ -244,8 +244,8 @@
 
     const CODECS = {
       pcmu: { name: 'G.711 PCMU', l3Kbps: 80, ie: 0, bpl: 4.3, codecDelay: 25, fecFactor: 1.0 },
-      g722: { name: 'G.722 wideband', l3Kbps: 80, ie: 0, bpl: 4.5, codecDelay: 26, fecFactor: 1.0 },
-      opus: { name: 'Opus 32k + FEC', l3Kbps: 48, ie: 2, bpl: 15.0, codecDelay: 26.5, fecFactor: 0.65 },
+      g722: { name: 'G.722 HD voice', l3Kbps: 80, ie: 0, bpl: 4.5, codecDelay: 26, fecFactor: 1.0 },
+      opus: { name: 'Opus 32k + recovery', l3Kbps: 48, ie: 2, bpl: 15.0, codecDelay: 26.5, fecFactor: 0.65 },
       g729: { name: 'G.729A (8 kbps)', l3Kbps: 24, ie: 11, bpl: 19.0, codecDelay: 35, fecFactor: 1.0 }
     };
 
@@ -342,7 +342,7 @@
       }));
       playoutG.appendChild(el('text', {
         x: left, y: 19, 'font-size': 11.5, class: 'mono', 'font-weight': 500
-      }, 'RTP packet arrival jitter vs playout buffer ceiling (50 packets)'));
+      }, 'Arrival delay of 50 voice packets vs your waiting tray ceiling'));
 
       [0, 50, 100, 150].forEach((ms) => {
         const y = baseY - (ms / maxScaleMs) * plotH;
@@ -386,17 +386,17 @@
         stroke: 'var(--accent)', 'stroke-width': 2.2, 'stroke-dasharray': '7 4'
       }));
       playoutG.appendChild(el('rect', {
-        x: right - 186, y: Math.max(topY + 4, bufY - 22), width: 180, height: 18, rx: 3,
+        x: right - 196, y: Math.max(topY + 4, bufY - 22), width: 190, height: 18, rx: 3,
         fill: 'var(--surface)', stroke: 'var(--accent)', 'stroke-width': 1
       }));
       playoutG.appendChild(el('text', {
-        x: right - 96, y: Math.max(topY + 16, bufY - 10), 'text-anchor': 'middle',
+        x: right - 101, y: Math.max(topY + 16, bufY - 10), 'text-anchor': 'middle',
         'font-size': 10.5, class: 'mono', 'font-weight': 500, fill: 'var(--accent)'
-      }, `Buffer ceiling: ${bufMs} ms`));
+      }, `Waiting tray ceiling: ${bufMs} ms`));
 
       playoutG.appendChild(el('text', {
         x: left, y: 174, 'font-size': 10.5, class: 'mono dim'
-      }, `● Green = played (${sim.playedCount})   ▲ Amber [P] = wire drop / PLC (${sim.wireLostCount})   ✕ Red = late past ${bufMs} ms (${sim.lateCount})`));
+      }, `● Green = played smoothly (${sim.playedCount})   ▲ Amber [P] = lost on wire, masked by PLC (${sim.wireLostCount})   ✕ Red = late past ${bufMs} ms (${sim.lateCount})`));
 
       const barY = 216;
       const barH = 34;
@@ -404,8 +404,8 @@
       const m2eScale = (ms) => (Math.min(maxM2E, ms) / maxM2E) * plotW;
 
       budgetG.appendChild(el('text', {
-        x: left, y: 204, 'font-size': 11.5, class: 'mono', 'font-weight': 500
-      }, `One-way mouth-to-ear latency: ${sim.m2eMs.toFixed(0)} ms total (ITU-T G.114 limit = 150 ms)`));
+        x: left, y: barY - 12, 'font-size': 11.5, class: 'mono', 'font-weight': 500
+      }, `Total mouth-to-ear delay: ${sim.m2eMs.toFixed(0)} ms`));
 
       budgetG.appendChild(el('rect', {
         x: left, y: barY, width: plotW, height: barH, rx: 4,
@@ -421,7 +421,7 @@
         fill: 'var(--info-dim)', stroke: 'var(--info)', 'stroke-width': 1.4
       }));
       if (wCodec > 56) {
-        budgetG.appendChild(el('text', { x: left + wCodec / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10, class: 'mono' }, `Codec ${sim.codec.codecDelay}ms`));
+        budgetG.appendChild(el('text', { x: left + wCodec / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10, class: 'mono' }, `Encode ${sim.codec.codecDelay}ms`));
       }
 
       budgetG.appendChild(el('rect', {
@@ -429,7 +429,7 @@
         fill: 'var(--ok-dim)', stroke: 'var(--ok)', 'stroke-width': 1.4
       }));
       if (wWan > 56) {
-        budgetG.appendChild(el('text', { x: left + wCodec + wWan / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10, class: 'mono' }, `WAN ${wanMs}ms`));
+        budgetG.appendChild(el('text', { x: left + wCodec + wWan / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10, class: 'mono' }, `Internet ${wanMs}ms`));
       }
 
       const over150 = sim.m2eMs > 150;
@@ -439,18 +439,18 @@
         stroke: over150 ? 'var(--risk)' : 'var(--accent)', 'stroke-width': 1.5
       }));
       if (wBuf > 62) {
-        budgetG.appendChild(el('text', { x: left + wCodec + wWan + wBuf / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', 'font-weight': 500 }, `Buffer ${bufMs}ms`));
+        budgetG.appendChild(el('text', { x: left + wCodec + wWan + wBuf / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', 'font-weight': 500 }, `Tray ${bufMs}ms`));
       }
 
       const x150 = left + m2eScale(150);
       budgetG.appendChild(el('line', {
-        x1: x150, y1: barY - 8, x2: x150, y2: barY + barH + 10,
+        x1: x150, y1: barY - 8, x2: x150, y2: barY + barH + 8,
         stroke: over150 ? 'var(--risk)' : 'var(--ok)', 'stroke-width': 2, 'stroke-dasharray': '5 3'
       }));
       budgetG.appendChild(el('text', {
-        x: x150 + 6, y: barY + barH + 24, 'font-size': 10.5, class: 'mono', 'font-weight': 500,
+        x: x150 + 6, y: barY - 12, 'font-size': 10.5, class: 'mono', 'font-weight': 500,
         fill: over150 ? 'var(--risk)' : 'var(--ok)'
-      }, '150 ms ITU-T G.114 limit'));
+      }, '150 ms comfort ceiling (ITU-T G.114)'));
 
       const totalEnd = left + Math.min(plotW, wCodec + wWan + wBuf);
       const gDim = el('g', { class: over150 ? 've-dim is-key' : 've-dim' });
@@ -490,7 +490,7 @@
       const mosEl = document.getElementById('lab2-kpi-mos');
       mosEl.textContent = sim.mos.toFixed(2);
       mosEl.className = `kpi-val ${sim.mos >= 3.9 ? 'is-ok' : sim.mos >= 3.4 ? 'is-warn' : 'is-risk'}`;
-      document.getElementById('lab2-kpi-r').textContent = `R-factor: ${sim.R.toFixed(1)}`;
+      document.getElementById('lab2-kpi-r').textContent = `1–5 scale · R ${Math.round(sim.R)}/100`;
 
       document.getElementById('lab2-kpi-bw').textContent = `${sim.codec.l3Kbps} kbps`;
       document.getElementById('lab2-kpi-codec-sub').textContent = sim.codec.name;
@@ -504,7 +504,7 @@
         passed = true;
         window.SocraticTutor?.recordLabPass(
           MODULE_ID,
-          `Tuned jitter buffer (${bufMs} ms) under ${jitterMs} ms jitter & ${wanMs} ms WAN -> ${sim.lateDropPct.toFixed(1)}% late drops, ${sim.m2eMs.toFixed(0)} ms M2E, MOS ${sim.mos.toFixed(2)}`
+          `Tuned jitter buffer (${bufMs} ms) under ${jitterMs} ms jitter & ${wanMs} ms travel delay -> ${sim.lateDropPct.toFixed(1)}% late drops, ${sim.m2eMs.toFixed(0)} ms total delay, MOS ${sim.mos.toFixed(2)}`
         );
       }
 
@@ -513,24 +513,24 @@
         : '<span class="chip" data-st="info">In progress</span>';
 
       milestonesEl.innerHTML = [
-        `<span class="chip" data-st="${condLoad ? 'ok' : 'warn'}">Load: jitter &ge; 35 ms and WAN &ge; 45 ms</span>`,
+        `<span class="chip" data-st="${condLoad ? 'ok' : 'warn'}">Stress test: jitter &ge; 35 ms and delay &ge; 45 ms</span>`,
         `<span class="chip" data-st="${condLate ? 'ok' : 'risk'}">Late drops &lt; 2% (${sim.lateDropPct.toFixed(1)}%)</span>`,
-        `<span class="chip" data-st="${condM2e ? 'ok' : 'risk'}">M2E &le; 150 ms (${sim.m2eMs.toFixed(0)} ms)</span>`,
-        `<span class="chip" data-st="${condMos ? 'ok' : 'warn'}">MOS &ge; 3.90 (${sim.mos.toFixed(2)})</span>`
+        `<span class="chip" data-st="${condM2e ? 'ok' : 'risk'}">Total delay &le; 150 ms (${sim.m2eMs.toFixed(0)} ms)</span>`,
+        `<span class="chip" data-st="${condMos ? 'ok' : 'warn'}">Voice score &ge; 3.90 (${sim.mos.toFixed(2)})</span>`
       ].join('');
 
       let advice = '';
       if (sim.lateDropPct >= 2) {
-        advice = `A ${bufMs} ms buffer is too shallow for ${jitterMs} ms jitter: ${sim.lateCount} packets arrived late and were dropped. Increase buffer depth.`;
+        advice = `A ${bufMs} ms waiting tray is too shallow for ${jitterMs} ms of jitter: ${sim.lateCount} packets arrived past their turn and were discarded, making speech sound choppy. Slide the waiting tray higher.`;
       } else if (sim.m2eMs > 150) {
-        advice = `Late drops stopped, but ${sim.m2eMs.toFixed(0)} ms mouth-to-ear delay exceeds ITU-T G.114's 150 ms limit. Trim buffer depth closer to the jitter tail.`;
+        advice = `Late drops stopped, but ${sim.m2eMs.toFixed(0)} ms mouth-to-ear delay crosses the 150 ms comfort line so people start talking over each other. Trim the waiting tray back just above the tallest bars.`;
       } else if (sim.mos < 3.9) {
-        advice = `Timing fits, but codec impairment or wire loss (${wireLossPct}%) pulled MOS to ${sim.mos.toFixed(2)}. Lower wire loss or switch to G.711, G.722, or Opus with FEC.`;
+        advice = `Timing fits inside 150 ms, but compression or wire packet loss (${wireLossPct}%) dragged voice quality down to ${sim.mos.toFixed(2)}. Lower wire loss or pick G.711, G.722, or Opus with loss recovery.`;
       } else {
-        advice = `Balanced playout: ${sim.lateDropPct.toFixed(1)}% late drops, ${sim.m2eMs.toFixed(0)} ms one-way delay (within G.114), and MOS ${sim.mos.toFixed(2)} (R = ${sim.R.toFixed(1)}).`;
+        advice = `Sweet spot reached: only ${sim.lateDropPct.toFixed(1)}% late drops, ${sim.m2eMs.toFixed(0)} ms one-way delay (inside ITU-T G.114), and a crisp ${sim.mos.toFixed(2)} MOS voice score (R = ${sim.R.toFixed(1)}).`;
       }
 
-      readout.innerHTML = `<strong>Quality assessment:</strong> ${advice}`;
+      readout.innerHTML = `<strong>Call quality readout:</strong> ${advice}`;
       renderSvg(sim, bufMs, wanMs);
     };
 

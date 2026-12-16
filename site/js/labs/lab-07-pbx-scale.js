@@ -1,7 +1,7 @@
-/* Module 07 Interactive Lab: Production PBX Capacity, Attack & Failover Simulator
- * Computes CPS, RTP bandwidth Mbps, RTPEngine CPU %, B2BUA CPU %, healthy-node call drops,
- * and Fraud Risk across concurrent calls, transcoding %, SIPVicious flood, Node #2 failure,
- * Kamailio Edge + Pike, Kernel RTPEngine, and TLS + SRTP + Dialplan Geo-Cap.
+/* Module 07 Interactive Lab: Production Phone System Capacity, Attack & Failover Simulator
+ * Computes call setup rate (CPS), voice bandwidth Mbps, RTPEngine CPU %, App Server CPU %,
+ * healthy-server call drops, and Fraud Risk across concurrent calls, transcoding %,
+ * SIPVicious bot flood, App Server #2 crash, Kamailio + pike, Kernel RTPEngine, and TLS/SRTP + country caps.
  */
 (() => {
   const MODULE_ID = 'm7-security-scale';
@@ -38,7 +38,7 @@
     const floodCps = state.attack ? 1800 : 0;
     const coreCps = state.edgeProxy ? cleanCps : cleanCps + floodCps;
 
-    // Bidirectional RTP bandwidth across 2 anchored legs (Leg A + Leg B):
+    // Bidirectional voice bandwidth across 2 anchored legs (Leg A + Leg B):
     // G.711 = 160 kbps duplex/leg -> 320 kbps per bridged call; Opus leg slightly lower (~110 kbps duplex)
     const kbpsPerCall = 320 * (1 - tFrac) + 270 * tFrac;
     const rtpMbps = (calls * kbpsPerCall) / 1000;
@@ -52,10 +52,10 @@
       : 4 + passCalls * 0.032 + transCalls * 0.135;
     const rtpCpu = clamp(Math.round(rtpCpuRaw), 1, 100);
 
-    // B2BUA CPU % per healthy node
-    // With Kernel RTPEngine, B2BUA offloads media forwarding/transcoding and runs dialog/dialplan state only (~0.018%/call).
-    // Without Kernel RTPEngine, B2BUA must also anchor and transcode media directly.
-    // Without Kamailio Edge Proxy, traffic isn't cleanly shed/balanced and SIPVicious flood hits B2BUA (+58% CPU).
+    // App server (B2BUA) CPU % per healthy node
+    // With Kernel RTPEngine, B2BUA offloads audio forwarding/conversion and tracks call state only (~0.018%/call).
+    // Without Kernel RTPEngine, B2BUA must also anchor and convert audio directly.
+    // Without Kamailio front door, traffic isn't evenly routed and bot flood hits B2BUA (+58% CPU).
     const perNodeCalls = state.edgeProxy ? calls / healthyNodes : calls / (state.node2Down ? 1.5 : 2.3);
     const b2bSigCpu = 4 + perNodeCalls * 0.018;
     const b2bMediaCpu = state.kernelRtp
@@ -64,12 +64,12 @@
     const b2bAttackCpu = state.attack && !state.edgeProxy ? 58 : 0;
     const b2bCpu = clamp(Math.round(b2bSigCpu + b2bMediaCpu + b2bAttackCpu), 1, 100);
 
-    // Kamailio Edge CPU %
+    // Kamailio front door CPU %
     const edgeCpu = state.edgeProxy
       ? clamp(Math.round(2 + cleanCps * 0.04 + (state.attack ? 5 : 0)), 1, 100)
       : 0;
 
-    // Healthy-Node Active Call Drops
+    // Healthy-Server Active Call Drops
     let healthyDrops = 0;
     if (state.node2Down && !state.edgeProxy) {
       healthyDrops += Math.round(calls * 0.24);
@@ -87,36 +87,36 @@
 
     const node2LostNote = state.node2Down
       ? state.edgeProxy
-        ? 'Node #2 failed; Kamailio dispatcher keeps Nodes #1 and #3 at 0 drops'
-        : 'No dispatcher failover — calls still routed to dead Node #2'
-      : 'All 3 B2BUA nodes healthy';
+        ? 'Server #2 down; Kamailio keeps Servers #1 and #3 at 0 drops'
+        : 'No front-door router — calls keep hitting dead Server #2'
+      : 'All 3 app servers live';
 
     // Fraud Risk assessment
     let fraudRisk = 'Low';
     let fraudChip = 'ok';
-    let fraudNote = 'Pike + TLS/SRTP + geo-cap active';
+    let fraudNote = 'Pike bans + TLS/SRTP + country caps on';
     if (state.edgeProxy && state.hardening) {
       fraudRisk = 'Low';
       fraudChip = 'ok';
       fraudNote = state.attack
-        ? 'SIPVicious blocked at edge + geo-cap active'
-        : 'Defense-in-depth active (TLS/SRTP + pike + geo-cap)';
+        ? 'Bot flood blocked at edge + country caps active'
+        : 'Layered defense active (TLS/SRTP + pike + country caps)';
     } else if (state.attack && !state.hardening && !state.edgeProxy) {
       fraudRisk = 'Critical';
       fraudChip = 'risk';
-      fraudNote = 'Brute-force toll fraud on open UDP 5060';
+      fraudNote = 'Password guessing and toll fraud on open port 5060';
     } else if ((state.attack && !state.hardening) || (!state.hardening && !state.edgeProxy)) {
       fraudRisk = 'High';
       fraudChip = 'risk';
       fraudNote = !state.hardening
-        ? 'Missing TLS/SRTP and dialplan geo/spend caps'
-        : 'No edge pike rate limiter shielding B2BUA';
+        ? 'Missing TLS/SRTP encryption and country spend caps'
+        : 'No front-door pike guard shielding app servers';
     } else {
       fraudRisk = 'Moderate';
       fraudChip = 'warn';
       fraudNote = !state.hardening
-        ? 'Edge pike helps, but leaked creds lack geo-caps and TLS'
-        : 'Geo-caps active, but B2BUA exposed without edge pike';
+        ? 'Edge pike helps, but leaked passwords lack country caps'
+        : 'Country caps on, but app servers exposed without front door';
     }
 
     const maxCpu = Math.max(rtpCpu, b2bCpu);
@@ -126,37 +126,37 @@
 
     const warnings = [];
     if (state.attack && !state.edgeProxy) {
-      warnings.push('SIPVicious 1,800 req/s flood is hitting the B2BUA directly; enable Kamailio edge + pike.');
+      warnings.push('Automated bot flood (1,800 req/s) is slamming the app servers directly; turn on Front door (Kamailio + pike).');
     }
     if (!state.hardening) {
-      warnings.push('Dialplan geo-allowlists and TLS/SRTP are off; enable TLS + SRTP + dialplan geo-cap to reach Low fraud risk.');
+      warnings.push('Country allowlists and TLS/SRTP encryption are off; turn on Encryption + country caps to reach Low fraud risk.');
     }
     if (state.node2Down && !state.edgeProxy) {
-      warnings.push('B2BUA Node #2 is offline with no Kamailio dispatcher failover; healthy nodes are dropping calls.');
+      warnings.push('App Server #2 crashed with no front-door failover; surviving servers are dropping active calls.');
     }
     if (rtpCpu >= 75) {
       warnings.push(
         state.kernelRtp
-          ? `RTPEngine CPU is ${rtpCpu}% because ${Math.round(transCalls)} transcoded calls left kernel space for user-space Opus<->G.711 DSP. Lower transcoding % toward passthrough.`
-          : `Media relay CPU is ${rtpCpu}% in user space; enable Kernel RTPEngine (xt_RTPENGINE) and reduce transcoding %.`
+          ? `Audio relay CPU is ${rtpCpu}% because ${Math.round(transCalls)} calls are converting Opus ↔ G.711 in user space. Lower the audio conversion slider toward passthrough.`
+          : `Audio relay CPU is ${rtpCpu}% in user space; turn on Fast audio relay (Kernel RTPEngine) and lower audio conversion %.`
       );
     }
     if (b2bCpu >= 75) {
-      warnings.push(`Healthy B2BUA CPU is ${b2bCpu}%; offload media with Kernel RTPEngine and shield signaling with Kamailio edge.`);
+      warnings.push(`Healthy app server CPU is ${b2bCpu}%; offload voice packets to Kernel RTPEngine and block floods at the Kamailio front door.`);
     }
 
     const summary =
       warnings.length === 0
-        ? `Cluster healthy at ${calls} concurrent calls (${Math.round(transCalls)} transcoded, ${Math.round(passCalls)} passthrough): RTPEngine ${rtpCpu}% CPU, B2BUA ${b2bCpu}% CPU, 0 healthy-node drops, fraud risk ${fraudRisk}.`
+        ? `Phone cluster healthy at ${calls} live calls (${Math.round(transCalls)} converting codecs, ${Math.round(passCalls)} fast passthrough): audio relay ${rtpCpu}% CPU, app servers ${b2bCpu}% CPU, 0 healthy-server drops, fraud risk ${fraudRisk}.`
         : warnings.join(' ');
 
     const logLines = [
-      `[telemetry] calls=${calls} | passthrough=${Math.round(passCalls)} | transcoded=${Math.round(transCalls)} (${state.transcodePct}%)`,
-      `[signals  ] clean_cps=${cleanCps.toFixed(1)}/s | attack_cps=${floodCps}/s | edge_pike=${state.edgeProxy ? `on (blocked ${floodCps}/s, edge_cpu=${edgeCpu}%)` : 'off (flood hits B2BUA)'}`,
-      `[media    ] rtp_bw=${rtpMbps.toFixed(1)} Mbps | mode=${state.kernelRtp ? 'xt_RTPENGINE kernel passthrough + user-space DSP for transcode' : 'user-space only (no kernel offload)'} | rtp_cpu=${rtpCpu}%`,
-      `[b2bua    ] healthy_nodes=${healthyNodes}/3 (node2=${state.node2Down ? 'offline' : 'up'}) | node_cpu=${b2bCpu}% | healthy_drops=${healthyDrops}`,
-      `[security ] tls_srtp_geocap=${state.hardening ? 'enabled' : 'disabled'} | fraud_risk=${fraudRisk.toLowerCase()}`,
-      `[homer/hep] X-CID correlation active -> Leg A Call-ID linked to Leg B across ${healthyNodes} live B2BUAs`
+      `[traffic  ] live_calls=${calls} | passthrough=${Math.round(passCalls)} | transcoding=${Math.round(transCalls)} (${state.transcodePct}%)`,
+      `[frontdoor] clean_rate=${cleanCps.toFixed(1)}/s | bot_flood=${floodCps}/s | kamailio_pike=${state.edgeProxy ? `on (blocked ${floodCps}/s, cpu=${edgeCpu}%)` : 'off (flood hits app servers)'}`,
+      `[audio    ] voice_bw=${rtpMbps.toFixed(1)} Mbps | mode=${state.kernelRtp ? 'Linux kernel xt_RTPENGINE + user-space only for transcode' : 'user-space only (no kernel offload)'} | cpu=${rtpCpu}%`,
+      `[appsrv   ] live_servers=${healthyNodes}/3 (server2=${state.node2Down ? 'crashed' : 'up'}) | cpu=${b2bCpu}% | healthy_drops=${healthyDrops}`,
+      `[security ] tls_srtp_country_caps=${state.hardening ? 'enabled' : 'disabled'} | fraud_risk=${fraudRisk.toLowerCase()}`,
+      `[homer/hep] X-CID tracking header active -> Leg A and Leg B stitched across ${healthyNodes} live app servers`
     ];
 
     return {
@@ -216,7 +216,7 @@
         ? `
           <g class="ve-n is-risk">
             <rect class="box" x="26" y="246" width="154" height="66" rx="6" />
-            <text x="103" y="273" text-anchor="middle" font-size="12.5" font-weight="500">SIPVicious flood</text>
+            <text x="103" y="273" text-anchor="middle" font-size="12.5" font-weight="500">Bot flood</text>
             <text x="103" y="293" text-anchor="middle" font-size="10.5" class="mono" fill="var(--risk)">1,800 req/s</text>
           </g>
           <path class="ve-e is-sig is-risk" d="M 180 278 L 222 150" style="color:var(--risk)" />
@@ -226,8 +226,8 @@
         : `
           <g class="ve-n is-risk">
             <rect class="box" x="26" y="246" width="154" height="66" rx="6" />
-            <text x="103" y="273" text-anchor="middle" font-size="12.5" font-weight="500">SIPVicious flood</text>
-            <text x="103" y="293" text-anchor="middle" font-size="10.5" class="mono" fill="var(--risk)">1,800 req/s unblocked</text>
+            <text x="103" y="273" text-anchor="middle" font-size="12.5" font-weight="500">Bot flood</text>
+            <text x="103" y="293" text-anchor="middle" font-size="10.5" class="mono" fill="var(--risk)">1,800 req/s &rarr; apps</text>
           </g>
           <path class="ve-e is-risk" d="M 180 278 L 492 104" style="color:var(--risk)" marker-end="url(#l7-ah)" />
         `
@@ -247,79 +247,79 @@
       </defs>
 
       <rect class="ve-bnd" x="14" y="14" width="180" height="322" rx="6" />
-      <text class="ve-bnd-t" x="26" y="34">Traffic and threats</text>
+      <text class="ve-bnd-t" x="26" y="34">Traffic and attacks</text>
 
       <rect class="ve-bnd" x="214" y="14" width="240" height="322" rx="6" />
-      <text class="ve-bnd-t" x="228" y="34">Edge SBC + media plane</text>
+      <text class="ve-bnd-t" x="228" y="34">Front door + audio relay</text>
 
       <rect class="ve-bnd" x="474" y="14" width="246" height="322" rx="6" />
-      <text class="ve-bnd-t" x="488" y="34">B2BUA pool (${sim.healthyNodes}/3 live)</text>
+      <text class="ve-bnd-t" x="488" y="34">App servers (${sim.healthyNodes}/3 live)</text>
 
       <rect class="ve-bnd" x="740" y="14" width="206" height="322" rx="6" />
-      <text class="ve-bnd-t" x="754" y="34">State, policy, and HEP3</text>
+      <text class="ve-bnd-t" x="754" y="34">Security and tracing</text>
 
       <g class="ve-n is-key">
         <rect class="box" x="26" y="64" width="154" height="122" rx="6" />
         <text x="103" y="92" text-anchor="middle" font-size="13.5" font-weight="500">${sim.calls} calls</text>
-        <text x="103" y="113" text-anchor="middle" font-size="10.5" class="mono">${sim.cleanCps.toFixed(1)} CPS</text>
-        <text x="103" y="133" text-anchor="middle" font-size="10.5" class="mono dim">${sim.rtpMbps.toFixed(0)} Mbps RTP</text>
-        <text x="103" y="153" text-anchor="middle" font-size="10" class="mono">${state.transcodePct}% transcode</text>
-        <text x="103" y="171" text-anchor="middle" font-size="10" class="mono dim">${state.hardening ? 'TLS + SRTP' : 'Open UDP 5060'}</text>
+        <text x="103" y="113" text-anchor="middle" font-size="10.5" class="mono">${sim.cleanCps.toFixed(1)} setup/s</text>
+        <text x="103" y="133" text-anchor="middle" font-size="10.5" class="mono dim">${sim.rtpMbps.toFixed(0)} Mbps voice</text>
+        <text x="103" y="153" text-anchor="middle" font-size="10" class="mono">${state.transcodePct}% converting</text>
+        <text x="103" y="171" text-anchor="middle" font-size="10" class="mono dim">${state.hardening ? 'TLS + SRTP on' : 'Open port 5060'}</text>
       </g>
 
       ${attackSvg}
 
       <g class="${edgeBoxCls}">
         <rect class="box" x="236" y="56" width="196" height="110" rx="6" />
-        <text x="334" y="83" text-anchor="middle" font-size="13.5" font-weight="500">Kamailio edge SBC</text>
+        <text x="334" y="83" text-anchor="middle" font-size="13.5" font-weight="500">Front door (Kamailio)</text>
         <text x="334" y="102" text-anchor="middle" font-size="10.5" class="mono">${state.edgeProxy ? `Active · CPU ${sim.edgeCpu}%` : 'Bypassed (off)'}</text>
-        <text x="334" y="121" text-anchor="middle" font-size="10" class="mono dim">${state.edgeProxy ? 'pike + dispatcher on' : 'No flood shield / failover'}</text>
+        <text x="334" y="121" text-anchor="middle" font-size="10" class="mono dim">${state.edgeProxy ? 'pike + failover on' : 'No flood guard / failover'}</text>
         ${state.edgeProxy ? bar(256, 138, 156, sim.edgeCpu) : ''}
       </g>
 
       <g class="${rtpBoxCls}">
         <rect class="box" x="236" y="198" width="196" height="114" rx="6" />
-        <text x="334" y="225" text-anchor="middle" font-size="13.5" font-weight="500">${state.kernelRtp ? 'Kernel RTPEngine' : 'User-space media'}</text>
-        <text x="334" y="244" text-anchor="middle" font-size="10.5" class="mono" fill="${cpuColor(sim.rtpCpu)}">CPU ${sim.rtpCpu}% (${state.kernelRtp ? 'xt_RTPENGINE' : 'no kernel'})</text>
-        <text x="334" y="263" text-anchor="middle" font-size="10" class="mono dim">${Math.round(sim.transCalls)} DSP / ${Math.round(sim.passCalls)} pass</text>
+        <text x="334" y="225" text-anchor="middle" font-size="13.5" font-weight="500">${state.kernelRtp ? 'Kernel RTPEngine' : 'User-space audio'}</text>
+        <text x="334" y="244" text-anchor="middle" font-size="10.5" class="mono" fill="${cpuColor(sim.rtpCpu)}">CPU ${sim.rtpCpu}% (${state.kernelRtp ? 'xt_RTPENGINE' : 'slow path'})</text>
+        <text x="334" y="263" text-anchor="middle" font-size="10" class="mono dim">${Math.round(sim.transCalls)} convert / ${Math.round(sim.passCalls)} pass</text>
         ${bar(256, 282, 156, sim.rtpCpu)}
       </g>
 
       <g class="${b2bHealthyCls}">
         <rect class="box" x="496" y="56" width="202" height="76" rx="6" />
-        <text x="597" y="80" text-anchor="middle" font-size="13" font-weight="500">B2BUA Node #1</text>
+        <text x="597" y="80" text-anchor="middle" font-size="13" font-weight="500">App Server #1</text>
         <text x="597" y="98" text-anchor="middle" font-size="10.5" class="mono" fill="${cpuColor(sim.b2bCpu)}">Live · CPU ${sim.b2bCpu}%</text>
         ${bar(516, 110, 162, sim.b2bCpu)}
       </g>
 
       <g class="${node2Cls}">
         <rect class="box" x="496" y="148" width="202" height="76" rx="6" />
-        <text x="597" y="172" text-anchor="middle" font-size="13" font-weight="500">B2BUA Node #2</text>
-        <text x="597" y="191" text-anchor="middle" font-size="10.5" class="mono" fill="${state.node2Down ? 'var(--risk)' : cpuColor(sim.b2bCpu)}">${state.node2Down ? 'Offline (killed)' : `Live · CPU ${sim.b2bCpu}%`}</text>
-        ${state.node2Down ? '<text x="597" y="212" text-anchor="middle" font-size="9.5" class="mono dim">' + (state.edgeProxy ? 'Skipped by dispatcher' : 'Blackholing requests') + '</text>' : bar(516, 202, 162, sim.b2bCpu)}
+        <text x="597" y="172" text-anchor="middle" font-size="13" font-weight="500">App Server #2</text>
+        <text x="597" y="191" text-anchor="middle" font-size="10.5" class="mono" fill="${state.node2Down ? 'var(--risk)' : cpuColor(sim.b2bCpu)}">${state.node2Down ? 'Offline (crashed)' : `Live · CPU ${sim.b2bCpu}%`}</text>
+        ${state.node2Down ? '<text x="597" y="212" text-anchor="middle" font-size="9.5" class="mono dim">' + (state.edgeProxy ? 'Skipped by Kamailio' : 'Dropping live traffic') + '</text>' : bar(516, 202, 162, sim.b2bCpu)}
       </g>
 
       <g class="${b2bHealthyCls}">
         <rect class="box" x="496" y="240" width="202" height="76" rx="6" />
-        <text x="597" y="264" text-anchor="middle" font-size="13" font-weight="500">B2BUA Node #3</text>
+        <text x="597" y="264" text-anchor="middle" font-size="13" font-weight="500">App Server #3</text>
         <text x="597" y="282" text-anchor="middle" font-size="10.5" class="mono" fill="${cpuColor(sim.b2bCpu)}">Live · CPU ${sim.b2bCpu}%</text>
         ${bar(516, 294, 162, sim.b2bCpu)}
       </g>
 
       <g class="ve-n ${sim.fraudChip === 'ok' ? 'is-ok' : sim.fraudChip === 'risk' ? 'is-risk' : 'is-key'}">
         <rect class="box" x="758" y="56" width="170" height="106" rx="6" />
-        <text x="843" y="83" text-anchor="middle" font-size="13" font-weight="500">Security posture</text>
-        <text x="843" y="104" text-anchor="middle" font-size="11.5" class="mono" fill="${sim.fraudChip === 'ok' ? 'var(--ok)' : sim.fraudChip === 'risk' ? 'var(--risk)' : 'var(--warn)'}">Fraud: ${escapeXml(sim.fraudRisk)}</text>
-        <text x="843" y="124" text-anchor="middle" font-size="9.5" class="mono dim">${state.hardening ? 'TLS + SRTP + geo-cap on' : 'Geo-cap / TLS off'}</text>
-        <text x="843" y="144" text-anchor="middle" font-size="9.5" class="mono dim">Drops: ${sim.healthyDrops}</text>
+        <text x="843" y="83" text-anchor="middle" font-size="13" font-weight="500">Fraud guard</text>
+        <text x="843" y="104" text-anchor="middle" font-size="11.5" class="mono" fill="${sim.fraudChip === 'ok' ? 'var(--ok)' : sim.fraudChip === 'risk' ? 'var(--risk)' : 'var(--warn)'}">Risk: ${escapeXml(sim.fraudRisk)}</text>
+        <text x="843" y="124" text-anchor="middle" font-size="9.5" class="mono dim">${state.hardening ? 'TLS + SRTP + caps on' : 'Country caps / TLS off'}</text>
+        <text x="843" y="144" text-anchor="middle" font-size="9.5" class="mono dim">Healthy drops: ${sim.healthyDrops}</text>
       </g>
 
       <g class="ve-n">
         <rect class="box" x="758" y="198" width="170" height="114" rx="6" />
-        <text x="843" y="226" text-anchor="middle" font-size="13" font-weight="500">Redis + HOMER</text>
-        <text x="843" y="246" text-anchor="middle" font-size="10" class="mono dim">Shared location TTL</text>
-        <text x="843" y="266" text-anchor="middle" font-size="10" class="mono dim">Postgres CDRs</text>
-        <text x="843" y="288" text-anchor="middle" font-size="10" class="mono" fill="var(--ok)">HEP3 X-CID active</text>
+        <text x="843" y="226" text-anchor="middle" font-size="13" font-weight="500">Logs + HOMER</text>
+        <text x="843" y="246" text-anchor="middle" font-size="10" class="mono dim">Redis phonebook</text>
+        <text x="843" y="266" text-anchor="middle" font-size="10" class="mono dim">Postgres call logs</text>
+        <text x="843" y="288" text-anchor="middle" font-size="10" class="mono" fill="var(--ok)">X-CID links A &harr; B</text>
       </g>
 
       <path class="ve-e is-sig is-info" d="M 180 100 L 232 100" style="color:var(--info)" marker-end="url(#l7-ah)" />
@@ -358,12 +358,12 @@
       state.attack && state.edgeProxy
         ? '1,800/s blocked at pike'
         : state.attack
-        ? '1,800/s flood hitting B2BUA'
-        : 'Clean signaling rate'
+        ? '1,800/s flood hitting app servers'
+        : 'Normal setup rate'
     );
 
     setText('lab07-kpi-bw', `${sim.rtpMbps.toFixed(0)} Mbps`, 'kpi-val');
-    setText('lab07-kpi-bw-sub', `${Math.round(sim.passCalls)} pass · ${Math.round(sim.transCalls)} DSP`);
+    setText('lab07-kpi-bw-sub', `${Math.round(sim.passCalls)} pass · ${Math.round(sim.transCalls)} convert`);
 
     setText(
       'lab07-kpi-rtpcpu',
@@ -377,7 +377,7 @@
       `${sim.b2bCpu}%`,
       `kpi-val ${sim.b2bCpu >= 85 ? 'is-risk' : sim.b2bCpu >= 75 ? 'is-warn' : 'is-ok'}`
     );
-    setText('lab07-kpi-b2bcpu-sub', `${sim.healthyNodes} healthy nodes`);
+    setText('lab07-kpi-b2bcpu-sub', `${sim.healthyNodes} live servers`);
 
     setText(
       'lab07-kpi-drops',
@@ -410,7 +410,7 @@
       state.passed = true;
       window.SocraticTutor?.recordLabPass(
         MODULE_ID,
-        'Survived SIPVicious flood + B2BUA Node #2 crash at >= 2,000 calls with Kamailio Pike SBC, kernel RTPEngine passthrough, and TLS/SRTP geo-caps (Low fraud risk, 0 healthy drops, CPU < 75%).'
+        'Survived SIPVicious flood + App Server #2 crash at ≥ 2,000 calls with Kamailio pike front door, Kernel RTPEngine passthrough, and TLS/SRTP country caps (Low fraud risk, 0 healthy drops, CPU < 75%).'
       );
     }
 
@@ -421,7 +421,7 @@
         badge.textContent = 'Lab verified';
       } else {
         badge.dataset.st = 'info';
-        badge.textContent = 'Challenge: survive flood + Node #2 crash at >= 2,000 calls (low fraud, 0 drops, CPU < 75%)';
+        badge.textContent = 'Challenge: survive bot flood + Server #2 crash at ≥ 2,000 calls';
       }
     }
   };

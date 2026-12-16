@@ -5,9 +5,9 @@
     {
       "id": "m0-copper-packets",
       "num": "00",
-      "act": "Act 1 · Voice and protocol basics",
+      "act": "Part 1 · How an internet phone call works",
       "short_title": "Copper to Packets",
-      "title": "Copper wires to packets",
+      "title": "How your voice turns into internet packets",
       "site_page": "site/modules/00-copper-to-packets.html",
       "href": "modules/00-copper-to-packets.html",
       "python_lab": "labs/03-rtp-jitter-dtmf",
@@ -19,8 +19,8 @@
         "RFC 3398",
         "RFC 3326"
       ],
-      "summary": "Why phone lines sample at 8 kHz (64 kbps G.711), how FXS and FXO work, and how SIP maps to SS7 ISUP.",
-      "lab_challenge": "Compare G.711 at 10 ms vs 20 ms ptime (96 kbps vs 80 kbps wire rate) at 8 kHz sample rate.",
+      "summary": "Old phone lines vs internet packets, why speech is sliced 8,000 times a second, and how every phone call follows the same 5 steps.",
+      "lab_challenge": "Compare standard voice at 10 ms vs 20 ms slices (96 kbps vs 80 kbps on the wire) at 8 kHz.",
       "done_when": "Can derive G.711 20 ms payload (160 B) and wire bitrate (80 kbps L3), distinguish FXS vs FXO, and map IAM/ACM/ANM/REL to SIP equivalents without notes.",
       "checks": [
         {
@@ -65,9 +65,9 @@
     {
       "id": "m1-sip-signaling",
       "num": "01",
-      "act": "Act 1 · Voice and protocol basics",
+      "act": "Part 1 · How an internet phone call works",
       "short_title": "SIP Signaling & FSM",
-      "title": "SIP signaling and the 32-second drop",
+      "title": "How two phones find each other and ring (SIP)",
       "site_page": "site/modules/01-sip-signaling.html",
       "href": "modules/01-sip-signaling.html",
       "python_lab": "labs/01-sip-parser-fsm",
@@ -79,8 +79,8 @@
         "RFC 3261",
         "RFC 2617 / 7616"
       ],
-      "summary": "REGISTER Digest auth, transactions vs dialogs, Via vs Record-Route vs Contact, and why missing ACK drops calls at 32 s.",
-      "lab_challenge": "Trigger the 32.0 s drop with a private Contact IP, then restore Contact or Record-Route so ACK arrives.",
+      "summary": "Logging into a phone server, ringing a friend, the three routing headers that trip everyone up, and why one wrong address drops calls at 32 seconds.",
+      "lab_challenge": "Break the Contact IP to trigger the 32-second drop, then fix the route so the call stays up.",
       "done_when": "Can trace Via vs Record-Route vs Contact across a 2-proxy path, explain why 2xx ACK is outside the INVITE server transaction, and diagnose a 32-second drop from a packet trace.",
       "checks": [
         {
@@ -125,9 +125,9 @@
     {
       "id": "m2-sdp-rtp-quality",
       "num": "02",
-      "act": "Act 1 · Voice and protocol basics",
+      "act": "Part 1 · How an internet phone call works",
       "short_title": "SDP, RTP & Voice Quality",
-      "title": "SDP, RTP, jitter buffers, and DTMF",
+      "title": "How your voice stays smooth over a bumpy internet (RTP)",
       "site_page": "site/modules/02-sdp-rtp-quality.html",
       "href": "modules/02-sdp-rtp-quality.html",
       "python_lab": "labs/03-rtp-jitter-dtmf",
@@ -139,8 +139,8 @@
         "RFC 4733",
         "ITU-T G.107 / G.114"
       ],
-      "summary": "SDP codec matching, 12-byte RTP headers, jitter buffer vs latency trade-offs, MOS scores, and RFC 4733 DTMF.",
-      "lab_challenge": "At 35 ms jitter and 45 ms WAN delay, tune the jitter buffer for < 2% late drops, <= 150 ms delay, and MOS >= 3.9.",
+      "summary": "Agreeing on an audio format (SDP), sending 50 voice packets per second, smoothing bumpy timing with a jitter buffer, and sending keypad presses.",
+      "lab_challenge": "With 35 ms jitter and 45 ms network delay, tune the buffer for < 2% drops, <= 150 ms total delay, and MOS >= 3.9.",
       "done_when": "Can decode a 12-byte RTP header, match an SDP offer/answer, explain the jitter-buffer vs latency trade-off quantitatively, and explain why RFC 4733 beats in-band DTMF.",
       "checks": [
         {
@@ -185,9 +185,9 @@
     {
       "id": "m3-nat-traversal",
       "num": "03",
-      "act": "Act 2 · The NAT wall",
+      "act": "Part 2 · The home router problem",
       "short_title": "NAT & One-Way Audio",
-      "title": "NAT traversal, one-way audio, and ICE",
+      "title": "Why calls go one-way behind a home router (NAT)",
       "site_page": "site/modules/03-nat-traversal.html",
       "href": "modules/03-nat-traversal.html",
       "python_lab": "labs/04-nat-symmetric-rtp",
@@ -199,8 +199,8 @@
         "RFC 5766",
         "RFC 8445"
       ],
-      "summary": "Why NAT breaks SIP and RTP separately, why SIP ALG breaks calls, Symmetric RTP latching, and STUN/TURN/ICE.",
-      "lab_challenge": "Reproduce one-way audio and Symmetric-to-Symmetric silence, then fix both without SIP ALG.",
+      "summary": "Why one side hears fine while the other hears silence, why router \"SIP helpers\" break things, and how Symmetric RTP, STUN, TURN, and ICE fix it.",
+      "lab_challenge": "Reproduce one-way audio and two-way silence behind strict routers, then fix both without SIP ALG.",
       "done_when": "Can diagnose one-way vs zero-way audio from an SDP pair, explain rport + Symmetric RTP latching, explain why STUN fails on Symmetric NAT, and explain why SIP ALG fails with TLS.",
       "checks": [
         {
@@ -245,9 +245,9 @@
     {
       "id": "m4-proxy-vs-b2bua",
       "num": "04",
-      "act": "Act 3 · Building a SIP PBX",
+      "act": "Part 3 · Building a company phone system (PBX)",
       "short_title": "Proxy vs B2BUA Core",
-      "title": "Proxy vs B2BUA: core PBX architecture",
+      "title": "Forwarding vs sitting in the middle (Proxy vs B2BUA)",
       "site_page": "site/modules/04-proxy-vs-b2bua.html",
       "href": "modules/04-proxy-vs-b2bua.html",
       "python_lab": "labs/05-mini-b2bua-pbx",
@@ -260,8 +260,8 @@
         "RFC 7092",
         "RFC 4028"
       ],
-      "summary": "Why a PBX uses a B2BUA with separate Leg A and Leg B dialogs, plus registrar, RTP bridge, dialplan, forking, and CDRs.",
-      "lab_challenge": "In B2BUA mode, dial ring group 2000 and compare an answered CDR against an unanswered or cancelled one.",
+      "summary": "Why a real phone system splits every call into two separate legs, plus how dialplans, ring groups, audio bridges, and call logs fit together.",
+      "lab_challenge": "Switch to B2BUA mode, dial ring group 2000, and compare an answered call log against an unanswered one.",
       "done_when": "Can draw the 5 subsystems of a minimal SIP PBX, explain why Leg A and Leg B have distinct Call-IDs and tags, trace parallel forking + CANCEL, and compute duration vs billsec for answered vs missed calls.",
       "checks": [
         {
@@ -306,9 +306,9 @@
     {
       "id": "m5-pbx-call-control",
       "num": "05",
-      "act": "Act 3 · Building a SIP PBX",
+      "act": "Part 3 · Building a company phone system (PBX)",
       "short_title": "PBX Call Control",
-      "title": "Early media, hold, transfers, and conferencing",
+      "title": "Hold music, call transfers, phone menus, and group calls",
       "site_page": "site/modules/05-pbx-call-control.html",
       "href": "modules/05-pbx-call-control.html",
       "python_lab": "labs/05-mini-b2bua-pbx",
@@ -321,8 +321,8 @@
         "RFC 3891",
         "RFC 6337"
       ],
-      "summary": "183 Early Media + PRACK, Hold and Music on Hold, Blind and Attended REFER transfers, IVR queues, and mix-minus audio.",
-      "lab_challenge": "Step through both Attended Transfer (bridge swap) and 3-Party Mix-Minus Conference to completion.",
+      "summary": "How a PBX puts callers on hold music, hands calls to a teammate without hanging up, runs \"Press 1\" menus, and mixes 3-way calls without echo.",
+      "lab_challenge": "Step through both Attended Transfer and 3-Party Mix-Minus Conference from start to finish.",
       "done_when": "Can trace SDP attributes during Hold/Resume, distinguish Blind vs Attended transfer at the B2BUA bridge level, explain 183 + PRACK vs 180, and explain mix-minus audio conferencing.",
       "checks": [
         {
@@ -367,9 +367,9 @@
     {
       "id": "m6-pstn-trunks-webrtc",
       "num": "06",
-      "act": "Act 4 · Trunks, WebRTC, and scale",
+      "act": "Part 4 · Real numbers, browsers, and scale",
       "short_title": "PSTN Trunks & WebRTC",
-      "title": "SIP trunks, STIR/SHAKEN, WebRTC, and voice AI",
+      "title": "Calling real phone numbers, web browsers, and AI voice agents",
       "site_page": "site/modules/06-pstn-trunks-webrtc.html",
       "href": "modules/06-pstn-trunks-webrtc.html",
       "python_lab": "labs/06-edge-security-scale",
@@ -381,8 +381,8 @@
         "RFC 5764",
         "RFC 8224 / 8225"
       ],
-      "summary": "Connecting PBXs to PSTN trunks, E.164 DIDs, STIR/SHAKEN attestation, WebRTC WSS + DTLS-SRTP bridging, and voice AI gateways.",
-      "lab_challenge": "Route a WebRTC Browser Agent to a PSTN Mobile (+62...) with verified STIR Attestation A.",
+      "summary": "Connecting your PBX to phone carriers (SIP trunks), proving caller ID is real, bridging browser WebRTC calls, and wiring live audio to AI agents.",
+      "lab_challenge": "Route a Browser WebRTC call to a real mobile number (+62...) with verified caller ID (Attestation A).",
       "done_when": "Can trace every protocol translation between a WebRTC browser and a PSTN phone, contrast SDES vs DTLS-SRTP security properties, and explain STIR/SHAKEN A/B/C attestation levels.",
       "checks": [
         {
@@ -427,9 +427,9 @@
     {
       "id": "m7-security-scale",
       "num": "07",
-      "act": "Act 4 · Trunks, WebRTC, and scale",
+      "act": "Part 4 · Real numbers, browsers, and scale",
       "short_title": "Security, SBC & Scale",
-      "title": "Hardening and scaling a SIP PBX",
+      "title": "Protecting and scaling a phone system for thousands of calls",
       "site_page": "site/modules/07-security-and-scale.html",
       "href": "modules/07-security-and-scale.html",
       "python_lab": "labs/06-edge-security-scale",
@@ -439,8 +439,8 @@
         "RFC 3263",
         "Kamailio / RTPEngine / HEP3"
       ],
-      "summary": "Stopping SIPVicious toll fraud, SBC edge filtering, Kamailio + kernel RTPEngine + FreeSWITCH/Asterisk pools, failover, and HEP traces.",
-      "lab_challenge": "Enable SIPVicious flood and B2BUA Node #2 failure at 2,000+ calls, then keep fraud risk Low, healthy drops at 0, and CPU under 75%.",
+      "summary": "Stopping spam bots and toll fraud, upgrading servers without dropping live calls, and splitting work across Kamailio, RTPEngine, and FreeSWITCH/Asterisk.",
+      "lab_challenge": "Survive a scanner flood and server crash at 2,000+ calls with Low fraud risk, 0 healthy drops, and CPU under 75%.",
       "done_when": "Can sketch the Kamailio + RTPEngine + B2BUA + Redis/Postgres stack, defend 5 toll-fraud mitigations, explain what survives a proxy vs media-server crash, and explain how Call-ID correlation works across B2BUA legs in HOMER/HEP.",
       "checks": [
         {

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Module 06 — PSTN trunks, WebRTC, and voice AI · Telephony to SIP PBX</title>
-  <meta name="description" content="Connect a SIP PBX to PSTN trunks with E.164 DIDs and STIR/SHAKEN attestation, bridge WebRTC browsers via WSS and DTLS-SRTP, and wire streaming voice AI SIP agents." />
+  <title>Module 06 · Calling real phone numbers, browsers, and AI agents — Telephony to SIP PBX</title>
+  <meta name="description" content="How a company phone system connects to real phone carriers via SIP trunks, proves caller ID with STIR/SHAKEN, translates calls for web browsers over WebRTC and DTLS-SRTP, and streams live audio to AI voice agents." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500&display=swap" rel="stylesheet" />
@@ -35,9 +35,9 @@
     <div class="ve-toc-inner">
       <div class="ve-toc-links">
         <a href="#the-wall">Overview</a>
-        <a href="#webrtc-dtls">SDES vs DTLS-SRTP</a>
-        <a href="#trunks-stir">Trunks and STIR/SHAKEN</a>
-        <a href="#ai-voice-bridge">Voice AI bridge</a>
+        <a href="#webrtc-dtls">Browser calling</a>
+        <a href="#trunks-stir">Carriers and caller ID</a>
+        <a href="#ai-voice-bridge">AI voice agents</a>
         <a href="#lab-06">Live lab</a>
         <a href="#socratic-check">Checks</a>
       </div>
@@ -47,49 +47,56 @@
 
   <main class="page-shell">
     <header id="the-wall">
-      <div class="eyebrow">Act IV · Module 06 · Trunks, WebRTC, and voice AI</div>
-      <h1>SIP trunks, <span class="num">WebRTC</span> gateways, and voice AI</h1>
+      <div class="eyebrow">Part 4 · Module 06</div>
+      <h1>Calling real phone numbers, browsers, and <span class="num">AI agents</span></h1>
       <p class="lead">
-        External calls cross three protocol boundaries. PSTN trunks require <strong>E.164</strong>, <strong>G.711</strong>, and <strong>STIR/SHAKEN</strong>; browsers require <strong>WSS</strong>, <strong>ICE</strong>, <strong>Opus</strong>, and <strong>DTLS-SRTP</strong>.
+        Office extensions cannot dial a real mobile phone or answer a call inside Chrome on their own. To leave the building, your phone system needs a carrier link (SIP trunk), proof your caller ID is real, a browser translator (WebRTC), and an audio bridge for AI voice agents.
       </p>
       <div class="meta-line">
-        <span>ITU-T E.164</span>
-        <span>RFC 7118 (SIP over WSS)</span>
-        <span>RFC 5764 vs 4568 (DTLS vs SDES)</span>
-        <span>RFC 8224 / 8225 (STIR/SHAKEN)</span>
+        <span>ITU-T E.164 (Global phone numbers)</span>
+        <span>RFC 7118 (Browser WebSockets)</span>
+        <span>RFC 5764 (Browser audio encryption)</span>
+        <span>RFC 8224/8225 (Caller ID signing)</span>
         <span>Python lab: <code>make lab-06</code></span>
       </div>
     </header>
 
     <section id="webrtc-dtls" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">Media security</span>
-        <h2>WebRTC bans SDES-SRTP so signaling proxies never see media keys</h2>
+        <span class="sec-label">Browser calling</span>
+        <h2>Why web browsers refuse old phone protocols and hide call keys from proxies</h2>
       </div>
 
       <div class="reading-grid">
         <div class="prose">
           <p>
-            Browsers cannot use raw UDP <code>5060</code> or plain RTP. WebRTC SIP clients run over <code>wss://</code> (RFC&nbsp;7118) with mandatory <strong>ICE</strong>, <strong>RTCP-mux</strong>, <strong>Opus</strong>, and <span class="term" data-ref="dtls-srtp">DTLS-SRTP</span> (RFC&nbsp;5763 / 5764).
+            A web page inside Chrome or Safari is not allowed to send raw UDP packets to port <code>5060</code> or stream unencrypted voice. Browser calling (<strong>WebRTC</strong> — Web Real-Time Communication) requires five upgrades:
           </p>
+          <ul>
+            <li><strong>Encrypted WebSockets (<code>wss://</code> on port <code>443</code>, RFC&nbsp;7118):</strong> Carries SIP call setup over standard HTTPS-style browser connections.</li>
+            <li><strong>Router hole-punching (ICE):</strong> Discovers working public addresses through home and office NAT routers.</li>
+            <li><strong>Combined voice and telemetry port (RTCP-mux):</strong> Sends voice and quality stats on one port instead of opening two separate UDP ports.</li>
+            <li><strong>Modern HD audio (Opus):</strong> Uses wide-band 48&nbsp;kHz voice instead of narrow 8&nbsp;kHz landline G.711.</li>
+            <li><strong>Direct audio key exchange (<span class="term" data-ref="dtls-srtp">DTLS-SRTP</span>, RFC&nbsp;5763 / 5764):</strong> Runs a UDP version of TLS on the audio channel, encrypting voice packets as Secure RTP.</li>
+          </ul>
           <p>
-            Desk phones often use <span class="term" data-ref="sdes">SDES-SRTP</span> (RFC&nbsp;4568), placing the raw key in SDP (<code>a=crypto:</code>). Because SIP TLS is <strong>hop-by-hop</strong>, every proxy and log reads that key without PFS. DTLS-SRTP sends only <code>a=fingerprint:sha-256</code> in SDP and derives ephemeral keys over UDP.
+            Older office desk phones often use <span class="term" data-ref="sdes">SDES-SRTP</span> (Session Description Protocol Security Descriptions, RFC&nbsp;4568), which writes the raw audio encryption key (<code>a=crypto:</code>) right inside the SDP text of the SIP call setup message. Even when SIP runs over TLS, TLS only protects one network hop at a time — every intermediate proxy and log server decrypts the SIP message to route it, exposing the raw audio key with zero <strong>forward secrecy</strong>. <strong>DTLS-SRTP</strong> solves this by putting only a public certificate fingerprint (<code>a=fingerprint:sha-256</code>) inside SDP, then negotiating temporary encryption keys directly over the UDP audio channel — delivering forward secrecy so anyone who later grabs a SIP log or server key cannot decrypt past recordings.
           </p>
         </div>
         <aside class="margin-note">
-          <span class="mn-title">Why RTPEngine sits at the edge</span>
-          PSTN trunks and older phones expect UDP/TLS SIP + G.711 without ICE. Kamailio + RTPEngine terminates WSS, ICE, and DTLS-SRTP at the edge.
+          <span class="mn-title">Why you need an edge translator</span>
+          Phone carriers and older desk phones still expect classic UDP or TLS SIP, plain RTP (or SDES), and 8&nbsp;kHz G.711 audio without ICE. Putting a front-door SIP proxy (<strong>Kamailio</strong>) plus a dedicated audio relay (<strong>RTPEngine</strong>) at the edge translates every mismatched layer. When both sides speak the same codec, RTPEngine forwards audio untouched (<strong>passthrough</strong>); when codecs differ (Opus&nbsp;&harr;&nbsp;G.711), it decodes and re-encodes voice on the fly (<strong>transcoding</strong>).
         </aside>
       </div>
 
       <figure class="ve-figure">
         <div class="ve-frame">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">Media key exchange: SDES-SRTP (RFC 4568) vs DTLS-SRTP (RFC 5764)</span>
-            <span class="ve-frame-meta">Hover terms or headers to compare key exposure and forward secrecy</span>
+            <span class="ve-frame-title">Where the audio encryption key travels: older desk phones (SDES) vs web browsers (DTLS-SRTP)</span>
+            <span class="ve-frame-meta">Hover labels or headers to compare who can see the call key</span>
           </div>
           <div class="ve-stage">
-            <svg viewBox="0 0 940 312" role="img" aria-label="Side by side comparison of SDES-SRTP exposing plaintext media keys in SDP across SIP proxies versus DTLS-SRTP sending only a certificate fingerprint in SDP and negotiating ephemeral keys directly over the media path">
+            <svg viewBox="0 0 940 312" role="img" aria-label="Side-by-side comparison of SDES-SRTP placing raw audio keys inside SIP messages visible to proxies versus DTLS-SRTP sending only a certificate fingerprint in SIP and negotiating temporary keys directly over the audio channel">
               <defs>
                 <marker id="m6-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                   <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
@@ -97,21 +104,21 @@
               </defs>
 
               <rect class="ve-bnd" x="14" y="14" width="446" height="284" rx="6" data-ref="sdes" />
-              <text class="ve-bnd-t" x="28" y="34">SDES-SRTP (RFC 4568 · legacy desk phones)</text>
+              <text class="ve-bnd-t" x="28" y="34">Older desk phones (SDES-SRTP · RFC 4568)</text>
 
               <g class="ve-n" data-ref="sdes">
                 <rect class="box" x="30" y="54" width="110" height="62" rx="5" />
-                <text x="85" y="81" text-anchor="middle" font-size="13" font-weight="500">Caller UA</text>
+                <text x="85" y="81" text-anchor="middle" font-size="13" font-weight="500">Caller phone</text>
                 <text x="85" y="99" text-anchor="middle" font-size="10" class="mono dim">Writes a=crypto:</text>
               </g>
               <g class="ve-n is-risk" data-ref="sdes">
                 <rect class="box" x="176" y="54" width="122" height="62" rx="5" />
                 <text x="237" y="80" text-anchor="middle" font-size="12.5" font-weight="500">SIP proxies</text>
-                <text x="237" y="99" text-anchor="middle" font-size="10" class="mono" fill="var(--risk)">Sees raw key</text>
+                <text x="237" y="99" text-anchor="middle" font-size="10" class="mono" fill="var(--risk)">Sees secret key</text>
               </g>
               <g class="ve-n" data-ref="sdes">
                 <rect class="box" x="334" y="54" width="110" height="62" rx="5" />
-                <text x="389" y="81" text-anchor="middle" font-size="13" font-weight="500">Callee UA</text>
+                <text x="389" y="81" text-anchor="middle" font-size="13" font-weight="500">Callee phone</text>
                 <text x="389" y="99" text-anchor="middle" font-size="10" class="mono dim">Reads key in SDP</text>
               </g>
 
@@ -120,29 +127,29 @@
 
               <rect x="30" y="138" width="414" height="58" rx="5" fill="var(--risk-dim)" stroke="var(--risk)" stroke-width="1.3" data-ref="sdes" />
               <text x="237" y="161" text-anchor="middle" font-size="11.5" class="mono" fill="var(--risk)">a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:WVNfX19...</text>
-              <text x="237" y="182" text-anchor="middle" font-size="11" class="dim">Plaintext SRTP key in SIP logs and every proxy hop · No PFS</text>
+              <text x="237" y="182" text-anchor="middle" font-size="11" class="dim">Secret key sits in SIP logs and every proxy · No forward secrecy</text>
 
               <path class="ve-e is-info" data-ref="sdes" d="M 85 116 L 85 244 L 389 244 L 389 116" style="color:var(--info)" marker-end="url(#m6-ah)" />
-              <text x="237" y="234" text-anchor="middle" font-size="11" class="mono">SRTP encrypted with key copied from SDP</text>
-              <text x="237" y="274" text-anchor="middle" font-size="11" class="mono" fill="var(--risk)">Forbidden by WebRTC browsers</text>
+              <text x="237" y="234" text-anchor="middle" font-size="11" class="mono">Audio encrypted with key copied out of SIP</text>
+              <text x="237" y="274" text-anchor="middle" font-size="11" class="mono" fill="var(--risk)">Rejected by Chrome, Firefox, and Safari</text>
 
               <rect class="ve-bnd" x="480" y="14" width="446" height="284" rx="6" data-ref="dtls-srtp" />
-              <text class="ve-bnd-t" x="494" y="34">DTLS-SRTP (RFC 5764 · required in WebRTC)</text>
+              <text class="ve-bnd-t" x="494" y="34">Web browsers (DTLS-SRTP · RFC 5764)</text>
 
               <g class="ve-n is-ok" data-ref="dtls-srtp">
                 <rect class="box" x="496" y="54" width="110" height="62" rx="5" />
-                <text x="551" y="81" text-anchor="middle" font-size="13" font-weight="500">Browser UA</text>
+                <text x="551" y="81" text-anchor="middle" font-size="13" font-weight="500">Web browser</text>
                 <text x="551" y="99" text-anchor="middle" font-size="10" class="mono dim">Hash only in SDP</text>
               </g>
               <g class="ve-n" data-ref="dtls-srtp">
                 <rect class="box" x="642" y="54" width="122" height="62" rx="5" />
                 <text x="703" y="80" text-anchor="middle" font-size="12.5" font-weight="500">SIP proxies</text>
-                <text x="703" y="99" text-anchor="middle" font-size="10" class="mono" fill="var(--ok)">0 media keys</text>
+                <text x="703" y="99" text-anchor="middle" font-size="10" class="mono" fill="var(--ok)">See 0 audio keys</text>
               </g>
               <g class="ve-n is-ok" data-ref="dtls-srtp">
                 <rect class="box" x="800" y="54" width="110" height="62" rx="5" />
                 <text x="855" y="81" text-anchor="middle" font-size="13" font-weight="500">Edge / peer</text>
-                <text x="855" y="99" text-anchor="middle" font-size="10" class="mono dim">Verifies cert hash</text>
+                <text x="855" y="99" text-anchor="middle" font-size="10" class="mono dim">Checks cert hash</text>
               </g>
 
               <path class="ve-e is-sig is-info" data-ref="dtls-srtp" d="M 606 85 L 638 85" style="color:var(--info)" marker-end="url(#m6-ah)" />
@@ -150,34 +157,34 @@
 
               <rect x="496" y="138" width="414" height="58" rx="5" fill="var(--ok-dim)" stroke="var(--ok)" stroke-width="1.3" data-ref="dtls-srtp" />
               <text x="703" y="161" text-anchor="middle" font-size="11.5" class="mono" fill="var(--ok)">a=fingerprint:sha-256 9A:4F:11:E2:... | a=setup:actpass</text>
-              <text x="703" y="182" text-anchor="middle" font-size="11" class="dim">Only certificate digest crosses SIP · Ephemeral ECDHE over UDP</text>
+              <text x="703" y="182" text-anchor="middle" font-size="11" class="dim">Only a public fingerprint crosses SIP · Fresh keys agreed over UDP</text>
 
               <path class="ve-e is-ok" data-ref="dtls-srtp" data-flow="ve-dot-rtp" data-every="520"
                     d="M 551 116 L 551 244 L 855 244 L 855 116" style="color:var(--ok)" marker-end="url(#m6-ah)" />
-              <text x="703" y="234" text-anchor="middle" font-size="11" class="mono">Direct DTLS handshake (PFS) &rarr; derives SRTP keys</text>
-              <text x="703" y="274" text-anchor="middle" font-size="11" class="mono" fill="var(--ok)">SIP captures cannot decrypt recorded RTP later</text>
+              <text x="703" y="234" text-anchor="middle" font-size="11" class="mono">Direct DTLS handshake (forward secrecy) &rarr; fresh SRTP keys</text>
+              <text x="703" y="274" text-anchor="middle" font-size="11" class="mono" fill="var(--ok)">Saved SIP logs can never decrypt recorded voice</text>
 
               <g class="ve-dots"></g>
             </svg>
           </div>
           <div class="lab-panel">
             <div class="split-2">
-              <pre><code>// SDES-SRTP SDP excerpt (RFC 4568)
-m=audio 16400 RTP/SAVP 0 101
+              <pre><code>// Desk phone SDP (SDES-SRTP, RFC 4568)
+m=audio 16400 RTP/SAVP 0 101  // RTP/SAVP = Secure RTP profile (G.711 + keypad)
 <span class="hdr-line" data-ref="sdes">a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:d0RmdmcmVCspeEc3QGZiNWpVLFJhQX1cfHAwJSoj</span>
-// Any TLS proxy or SIP log reads this key</code></pre>
-              <pre><code>// DTLS-SRTP SDP excerpt (RFC 5764 + WebRTC)
-m=audio 51920 UDP/TLS/RTP/SAVPF 111 101
+// Any intermediate proxy or SIP log reads this raw key</code></pre>
+              <pre><code>// Web browser SDP (DTLS-SRTP, RFC 5764 + WebRTC)
+m=audio 51920 UDP/TLS/RTP/SAVPF 111 101  // DTLS-encrypted SRTP (Opus + keypad)
 <span class="hdr-line" data-ref="dtls-srtp">a=fingerprint:sha-256 9A:4F:11:E2:0B:7C:...</span>
-<span class="hdr-line" data-ref="dtls-srtp">a=setup:actpass</span>
-a=rtcp-mux</code></pre>
+<span class="hdr-line" data-ref="dtls-srtp">a=setup:actpass  // Can act as either DTLS client or server</span>
+a=rtcp-mux       // Voice + quality stats share port 51920</code></pre>
             </div>
           </div>
         </div>
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            <span class="term" data-ref="sdes">SDES-SRTP</span> embeds the raw key in SDP text, while <span class="term" data-ref="dtls-srtp">DTLS-SRTP</span> sends only a SHA-256 fingerprint and derives ephemeral keys over UDP with PFS
+            Older <span class="term" data-ref="sdes">SDES-SRTP</span> puts the secret audio key right inside SIP text, while browser <span class="term" data-ref="dtls-srtp">DTLS-SRTP</span> sends only a certificate hash and negotiates temporary keys directly over the audio path
           </span>
         </figcaption>
       </figure>
@@ -185,22 +192,27 @@ a=rtcp-mux</code></pre>
 
     <section id="trunks-stir" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">PSTN interconnect</span>
-        <h2>SIP trunks map extensions to E.164 numbers signed with STIR/SHAKEN</h2>
+        <span class="sec-label">Real phone numbers</span>
+        <h2>Connecting to phone carriers and proving your caller ID is not forged</h2>
       </div>
 
       <div class="reading-grid">
         <div class="prose">
           <p>
-            PBX trunks peer with an ITSP via Digest or IP ACL + mutual TLS. Inbound <strong>DIDs</strong> use <strong>ITU-T E.164</strong> (<code>+6281255500199</code>), while outbound <strong>LCR</strong> fails over on <code>503 Service Unavailable</code>.
+            <strong>The internet phone line to real numbers (SIP trunk):</strong> Extension <code>1001</code> only means something inside your company. Calling real mobile and landline phones worldwide relies on three building blocks:
           </p>
+          <ul>
+            <li><strong>Global phone format (E.164):</strong> Every outside number starts with <code>+</code>, a country code, and up to 15 digits total (such as <code>+14155550199</code> or <code>+6281255500199</code>).</li>
+            <li><strong>Carrier link (SIP trunk) and inbound numbers (DIDs):</strong> Your phone system connects to a phone carrier (ITSP — Internet Telephony Service Provider) over a <strong>SIP trunk</strong> secured with IP allowlists, mutual TLS, or credentials; public phone numbers leased from that carrier to ring your office are called <strong>DIDs</strong> (Direct Inward Dialing).</li>
+            <li><strong>Backup routing (Least Cost Routing / LCR):</strong> Outbound rules pick the cheapest healthy carrier for each destination, and if the primary carrier replies <code>503 Service Unavailable</code>, your PBX immediately retries a backup carrier.</li>
+          </ul>
           <p>
-            Because SIP lets anyone spoof <code>From</code>, <span class="term" data-ref="stir-shaken">STIR/SHAKEN</span> (RFC&nbsp;8224 / 8225) adds a signed PASSporT JWT in <code>Identity</code>. Terminating carriers verify it against the STI-CA and check grade <strong>A</strong>, <strong>B</strong>, or <strong>C</strong>.
+            <strong>The signed caller ID passport (<span class="term" data-ref="stir-shaken">STIR/SHAKEN</span>):</strong> Plain SIP lets anyone type any phone number they like into the <code>From:</code> header — the exact loophole robocallers use to fake your bank's number. The <strong>STIR/SHAKEN</strong> telecom anti-spoofing framework closes that gap by attaching a signed <strong>PASSporT</strong> (Personal Assertion Token, a standard JWT) inside the SIP <code>Identity</code> header (RFC&nbsp;8224 / 8225). The receiving carrier checks that signature against a shared telecom certificate authority (<strong>STI-CA</strong>) and inspects its trust grade (Attestation <strong>A</strong>, <strong>B</strong>, or <strong>C</strong>).
           </p>
         </div>
         <aside class="margin-note">
-          <span class="mn-title">Why owned numbers still get Grade B</span>
-          Sending a DID bought from Carrier&nbsp;X over Carrier&nbsp;Y without RFC&nbsp;9060 delegation proves your account, not number ownership, yielding <strong>Attestation&nbsp;B</strong>.
+          <span class="mn-title">Why a legitimate number can still get Grade B</span>
+          If you buy a phone number from Carrier&nbsp;X but place outbound calls through Carrier&nbsp;Y without formal delegation (RFC&nbsp;9060), Carrier&nbsp;Y knows who you are as a customer, but cannot verify you own that number — so it must sign <strong>Grade B (Attestation&nbsp;B)</strong>.
         </aside>
       </div>
 
@@ -208,30 +220,30 @@ a=rtcp-mux</code></pre>
         <table class="ve-table">
           <thead>
             <tr>
-              <th>Attestation grade</th>
+              <th>Trust grade (Attestation)</th>
               <th>Badge</th>
-              <th>What the carrier proves</th>
-              <th>Typical case</th>
+              <th>What the sending carrier actually proved</th>
+              <th>Everyday example</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>Attestation A — Full</strong></td>
+              <td><strong>Grade A — Full (Attestation A)</strong></td>
               <td><span class="chip" data-st="ok">A · Full</span></td>
-              <td>Authenticated the customer <strong>and</strong> verified right-to-use that exact E.164 Caller-ID</td>
-              <td>PBX dialing out through the carrier that owns or leases its DID block (shows "Verified" on mobile)</td>
+              <td>Confirmed who the customer is <strong>and</strong> verified they own or lease that exact E.164 caller ID number</td>
+              <td>Your PBX dialing through the carrier that issued your phone numbers (shows a verified checkmark on mobile)</td>
             </tr>
             <tr>
-              <td><strong>Attestation B — Partial</strong></td>
+              <td><strong>Grade B — Partial (Attestation B)</strong></td>
               <td><span class="chip" data-st="warn">B · Partial</span></td>
-              <td>Authenticated the customer, but <strong>cannot verify</strong> authorization for that Caller-ID</td>
-              <td>Enterprise presenting its own DID bought from a <strong>different</strong> carrier, or forwarding an external caller's ID</td>
+              <td>Confirmed who the customer is, but <strong>cannot verify</strong> ownership of the caller ID number shown</td>
+              <td>Dialing with a number bought from a <strong>different</strong> carrier, or forwarding an external caller's ID</td>
             </tr>
             <tr>
-              <td><strong>Attestation C — Gateway</strong></td>
+              <td><strong>Grade C — Unknown gateway (Attestation C)</strong></td>
               <td><span class="chip" data-st="risk">C · Gateway</span></td>
-              <td>Certifies only that the call entered via a transit gateway; neither customer nor number verified</td>
-              <td>Legacy TDM/SS7 interconnect or international transit — often flagged or blocked by spam filters</td>
+              <td>Only confirms the call entered through an outside transit link; neither caller nor number is verified</td>
+              <td>Old landline interconnect or international transit — frequently flagged "Spam Likely" or blocked</td>
             </tr>
           </tbody>
         </table>
@@ -240,33 +252,33 @@ a=rtcp-mux</code></pre>
 
     <section id="ai-voice-bridge" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">Voice AI bridge</span>
-        <h2>Voice AI agents need 20 ms RTP streaming, VAD barge-in, and SIP REFER</h2>
+        <span class="sec-label">AI voice agents</span>
+        <h2>Wiring live phone calls to an AI agent that can be interrupted and transfer to humans</h2>
       </div>
 
       <div class="reading-grid">
         <div class="prose">
           <p>
-            Phone calls run on a 20&nbsp;ms clock, not HTTP webhooks. A <span class="term" data-ref="ai-bridge">voice AI SIP bridge</span> (LiveKit SIP, Asterisk AudioSocket, FreeSWITCH ESL) terminates SIP on a B2BUA and streams PCM or Opus into STT &rarr; LLM &rarr; TTS.
+            You cannot plug an AI voice agent into a phone line like a standard HTTP request/response webhook. Real conversations run on a continuous 20&nbsp;ms clock (50 audio packets per second in both directions at once). A <span class="term" data-ref="ai-bridge">Voice AI SIP bridge</span> — such as LiveKit SIP, Asterisk AudioSocket (a lightweight TCP audio pipe), or FreeSWITCH Event Socket / ESL (a live call-control and audio socket) — terminates the phone call on a middleman server (B2BUA) and streams live audio frames straight through Speech-to-Text (STT) &rarr; LLM &rarr; Text-to-Speech (TTS).
           </p>
           <p>
-            Usable voice AI requires <strong>VAD barge-in</strong> (flushing TTS the instant a caller interrupts) and <strong>SIP call control</strong> (RFC&nbsp;4733 DTMF plus live <code>REFER</code> or bridge swaps to human agents).
+            Two telephony rules separate a natural AI phone agent from a frustrating demo: first, instant <strong>barge-in</strong> using Voice Activity Detection (VAD) — flushing the queued TTS audio within ~120&nbsp;ms the moment a caller interrupts ("Wait, stop — put me through to billing"); second, keeping <strong>live SIP call control</strong> open so callers can still type keypad digits (RFC&nbsp;4733 DTMF) and the AI can hand the live call straight to a human teammate via <code>REFER</code> or a bridge swap without hanging up.
           </p>
         </div>
         <aside class="margin-note">
-          <span class="mn-title">Turn-taking budget</span>
-          Natural pauses stay under ~700&nbsp;ms. Streaming 20&nbsp;ms RTP into streaming STT, LLM, and TTS keeps replies fast while preserving SIP control.
+          <span class="mn-title">Why streaming beats waiting</span>
+          Humans feel awkward once a reply pauses past ~700&nbsp;ms. Streaming 20&nbsp;ms audio slices straight into streaming STT, streaming LLM tokens, and streaming TTS cuts delay dramatically while keeping full transfer controls alive.
         </aside>
       </div>
 
       <figure class="ve-figure">
         <div class="ve-frame" data-ref="ai-bridge">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">Voice AI SIP bridge: 20 ms RTP, VAD barge-in, and REFER handoff</span>
-            <span class="ve-frame-meta">LiveKit SIP / Asterisk AudioSocket / FreeSWITCH ESL &harr; human queue</span>
+            <span class="ve-frame-title">Voice AI phone bridge: 20 ms streaming audio, instant barge-in, and human handoff</span>
+            <span class="ve-frame-meta">LiveKit SIP / Asterisk AudioSocket / FreeSWITCH ESL &harr; live human transfer</span>
           </div>
           <div class="ve-stage">
-            <svg viewBox="0 0 940 264" role="img" aria-label="Architecture of a voice AI SIP bridge streaming 20 ms RTP frames from a PSTN caller through a B2BUA into VAD barge-in, STT, LLM, and TTS, while supporting SIP REFER transfer to a human agent">
+            <svg viewBox="0 0 940 264" role="img" aria-label="Architecture of a voice AI phone bridge streaming 20 ms audio frames from a mobile caller through a B2BUA gateway into speech-to-text, LLM, and text-to-speech with instant interruption handling and live transfer to a human teammate">
               <defs>
                 <marker id="m6-ai-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                   <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
@@ -274,10 +286,10 @@ a=rtcp-mux</code></pre>
               </defs>
 
               <rect class="ve-bnd" x="14" y="16" width="176" height="232" rx="6" />
-              <text class="ve-bnd-t" x="26" y="36">PSTN caller</text>
+              <text class="ve-bnd-t" x="26" y="36">Phone caller</text>
 
               <rect class="ve-bnd" x="212" y="16" width="234" height="232" rx="6" />
-              <text class="ve-bnd-t" x="226" y="36">B2BUA + SIP-AI bridge</text>
+              <text class="ve-bnd-t" x="226" y="36">Phone system + AI bridge</text>
 
               <rect class="ve-bnd" x="468" y="16" width="458" height="232" rx="6" />
               <text class="ve-bnd-t" x="482" y="36">Streaming AI pipeline</text>
@@ -285,28 +297,28 @@ a=rtcp-mux</code></pre>
               <g class="ve-n" data-ref="ai-bridge">
                 <rect class="box" x="28" y="74" width="148" height="76" rx="6" />
                 <text x="102" y="104" text-anchor="middle" font-size="13.5" font-weight="500">Mobile caller</text>
-                <text x="102" y="123" text-anchor="middle" font-size="10.5" class="mono dim">G.711 · RFC 4733</text>
-                <text x="102" y="139" text-anchor="middle" font-size="10.5" class="mono dim">20 ms RTP frames</text>
+                <text x="102" y="123" text-anchor="middle" font-size="10.5" class="mono dim">G.711 · keypad digits</text>
+                <text x="102" y="139" text-anchor="middle" font-size="10.5" class="mono dim">20 ms voice slices</text>
               </g>
 
               <g class="ve-n is-key" data-ref="ai-bridge">
                 <rect class="box" x="230" y="66" width="198" height="92" rx="6" />
                 <text x="329" y="95" text-anchor="middle" font-size="13.5" font-weight="500">B2BUA AI gateway</text>
                 <text x="329" y="114" text-anchor="middle" font-size="10.5" class="mono dim">AudioSocket / WebRTC</text>
-                <text x="329" y="132" text-anchor="middle" font-size="10.5" class="mono">VAD barge-in flush</text>
-                <text x="329" y="148" text-anchor="middle" font-size="10" class="mono dim">Keeps SIP dialog and DTMF</text>
+                <text x="329" y="132" text-anchor="middle" font-size="10.5" class="mono">Barge-in audio cut (VAD)</text>
+                <text x="329" y="148" text-anchor="middle" font-size="10" class="mono dim">Keeps SIP call + DTMF</text>
               </g>
 
               <g class="ve-n is-ok" data-ref="ai-bridge">
                 <rect class="box" x="230" y="182" width="198" height="50" rx="6" />
-                <text x="329" y="205" text-anchor="middle" font-size="12.5" font-weight="500">Human queue (Ext 1005)</text>
+                <text x="329" y="205" text-anchor="middle" font-size="12.5" font-weight="500">Human teammate (1005)</text>
                 <text x="329" y="222" text-anchor="middle" font-size="10.5" class="mono dim">Live REFER / bridge swap</text>
               </g>
 
               <g class="ve-n" data-ref="ai-bridge">
                 <rect class="box" x="488" y="62" width="122" height="60" rx="5" />
-                <text x="549" y="88" text-anchor="middle" font-size="13" font-weight="500">Streaming STT</text>
-                <text x="549" y="107" text-anchor="middle" font-size="10" class="mono dim">16 kHz PCM in</text>
+                <text x="549" y="88" text-anchor="middle" font-size="13" font-weight="500">Speech to text</text>
+                <text x="549" y="107" text-anchor="middle" font-size="10" class="mono dim">Streaming STT</text>
               </g>
               <g class="ve-n is-key" data-ref="ai-bridge">
                 <rect class="box" x="638" y="62" width="122" height="60" rx="5" />
@@ -315,13 +327,13 @@ a=rtcp-mux</code></pre>
               </g>
               <g class="ve-n is-ok" data-ref="ai-bridge">
                 <rect class="box" x="788" y="62" width="122" height="60" rx="5" />
-                <text x="849" y="88" text-anchor="middle" font-size="13" font-weight="500">Streaming TTS</text>
-                <text x="849" y="107" text-anchor="middle" font-size="10" class="mono dim">20 ms audio out</text>
+                <text x="849" y="88" text-anchor="middle" font-size="13" font-weight="500">Text to speech</text>
+                <text x="849" y="107" text-anchor="middle" font-size="10" class="mono dim">20 ms voice out</text>
               </g>
 
               <rect x="488" y="158" width="422" height="62" rx="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="5 3" data-ref="ai-bridge" />
-              <text x="699" y="182" text-anchor="middle" font-size="12" font-weight="500" fill="var(--accent)">Interrupt / barge-in loop (&lt; 120 ms reaction)</text>
-              <text x="699" y="202" text-anchor="middle" font-size="10.5" class="mono dim">Caller speaks mid-reply &rarr; VAD fires &rarr; flush TTS queue</text>
+              <text x="699" y="182" text-anchor="middle" font-size="12" font-weight="500" fill="var(--accent)">Instant interruption / barge-in (&lt; 120 ms)</text>
+              <text x="699" y="202" text-anchor="middle" font-size="10.5" class="mono dim">Caller speaks &rarr; VAD detects voice &rarr; stop TTS immediately</text>
 
               <path class="ve-e is-ok" data-ref="ai-bridge" data-flow="ve-dot-rtp" data-every="520"
                     d="M 176 112 L 226 112" style="color:var(--ok)" marker-end="url(#m6-ai-ah)" />
@@ -338,7 +350,7 @@ a=rtcp-mux</code></pre>
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            A <span class="term" data-ref="ai-bridge">voice AI SIP bridge</span> streams 20&nbsp;ms audio with VAD barge-in while keeping the B2BUA dialog open for live <code>REFER</code> handoffs
+            A <span class="term" data-ref="ai-bridge">Voice AI SIP bridge</span> streams 20&nbsp;ms voice slices with instant barge-in while keeping the live call open for keypad input and <code>REFER</code> handoffs to humans
           </span>
         </figcaption>
       </figure>
@@ -347,77 +359,80 @@ a=rtcp-mux</code></pre>
     <section id="lab-06" class="section-block">
       <div class="sec-head">
         <span class="sec-label">Live lab</span>
-        <h2>Lab 06: Edge protocol translator</h2>
+        <h2>Lab 06: Translate calls between browsers, desk phones, AI agents, and carriers</h2>
       </div>
 
       <div class="prose">
         <p>
-          Test any caller, destination, and STIR/SHAKEN status to see how Kamailio, RTPEngine, and the B2BUA translate each layer.
+          Pick any caller, destination, and caller ID trust level to see every layer your edge gateway (Kamailio + RTPEngine) and PBX must translate on the fly.
         </p>
       </div>
 
       <figure class="ve-figure">
         <div class="ve-frame" id="lab06-root">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">Edge protocol translator (origin &harr; edge gateway + PBX &harr; target)</span>
-            <span class="chip" data-st="info" id="lab06-badge">Challenge: WebRTC browser &rarr; PSTN mobile (+62...) with STIR A</span>
+            <span class="ve-frame-title">Edge protocol translator (caller &harr; edge gateway + PBX &harr; destination)</span>
+            <span class="chip" data-st="info" id="lab06-badge">Challenge: WebRTC browser &rarr; real mobile (+62...) with Grade A caller ID</span>
           </div>
 
           <div class="lab-panel" style="border-top:none;border-bottom:1px solid var(--border);">
+            <div class="lab-readout">
+              <strong>Try this:</strong> Set Origin caller to <strong>WebRTC browser agent</strong>, Destination to <strong>Real mobile number (+62...)</strong>, and Caller ID proof to <strong>Verified company number (Grade A)</strong>. Watch the table below show every translation happening at once: WebSockets to carrier TLS, DTLS-SRTP to carrier encryption, 48&nbsp;kHz Opus to 8&nbsp;kHz G.711, plus the signed caller ID passport.
+            </div>
             <div class="lab-grid">
               <div class="control-group">
                 <label for="lab06-caller">Origin caller</label>
                 <select id="lab06-caller">
-                  <option value="desk">Desk SIP phone (Ext 1001 · TLS + SDES + G.711)</option>
+                  <option value="desk">Office desk phone (Ext 1001 · TLS + SDES + G.711)</option>
                   <option value="webrtc">WebRTC browser agent (WSS + DTLS-SRTP + ICE + Opus)</option>
-                  <option value="ai">AI voice agent (AudioSocket / WebRTC + VAD + Opus)</option>
+                  <option value="ai">AI voice agent (AudioSocket / WebRTC + barge-in + Opus)</option>
                 </select>
               </div>
 
               <div class="control-group">
                 <label for="lab06-dest">Destination</label>
                 <select id="lab06-dest">
-                  <option value="ext">Internal extension 1002 (LAN desk phone)</option>
-                  <option value="pstn">PSTN mobile (+62 812-5550-0199 via ITSP trunk)</option>
-                  <option value="webrtc_peer">WebRTC peer (remote browser agent)</option>
+                  <option value="ext">Office extension 1002 (internal desk phone)</option>
+                  <option value="pstn">Real mobile number (+62 812-5550-0199 via carrier trunk)</option>
+                  <option value="webrtc_peer">Another browser agent (remote WebRTC)</option>
                 </select>
               </div>
 
               <div class="control-group">
-                <label for="lab06-stir">STIR/SHAKEN verification</label>
+                <label for="lab06-stir">Caller ID proof (STIR/SHAKEN)</label>
                 <select id="lab06-stir">
-                  <option value="unverified">Unverified foreign DID (Attestation B — partial)</option>
-                  <option value="verified">Verified carrier-owned DID (Attestation A — full)</option>
-                  <option value="gateway">External transit gateway (Attestation C — gateway)</option>
+                  <option value="unverified">Number from another carrier (Grade B — partial)</option>
+                  <option value="verified">Verified company number (Grade A — full)</option>
+                  <option value="gateway">External transit gateway (Grade C — unknown)</option>
                 </select>
               </div>
             </div>
           </div>
 
           <div class="ve-stage">
-            <svg id="lab06-svg" viewBox="0 0 960 350" role="img" aria-label="Dynamic 3-boundary telephony translator showing origin, edge gateway plus PBX, and ITSP trunk or target with live transport, encryption, codec, and STIR attestation layers"></svg>
+            <svg id="lab06-svg" viewBox="0 0 960 350" role="img" aria-label="Dynamic 3-stage translator diagram showing caller, edge gateway plus PBX, and phone carrier or destination with live transport, encryption, audio format, and caller ID trust grade"></svg>
           </div>
 
           <div class="kpis">
             <div class="kpi">
-              <span class="kpi-label">Signaling hop</span>
+              <span class="kpi-label">Call setup transport</span>
               <span class="kpi-val" id="lab06-kpi-sig">TLS &rarr; TLS</span>
               <span class="kpi-sub" id="lab06-kpi-sig-sub">Transport bridge</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Media security</span>
+              <span class="kpi-label">Audio encryption</span>
               <span class="kpi-val is-accent" id="lab06-kpi-sec">SDES &rarr; SDES</span>
-              <span class="kpi-sub" id="lab06-kpi-sec-sub">Crypto boundary</span>
+              <span class="kpi-sub" id="lab06-kpi-sec-sub">Key exchange</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Codec / DSP</span>
+              <span class="kpi-label">Audio format work</span>
               <span class="kpi-val" id="lab06-kpi-codec">Passthrough</span>
               <span class="kpi-sub" id="lab06-kpi-codec-sub">G.711 &harr; G.711</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Identity / STIR</span>
+              <span class="kpi-label">Caller ID proof</span>
               <span class="kpi-val" id="lab06-kpi-stir">Internal</span>
-              <span class="kpi-sub" id="lab06-kpi-stir-sub">No PASSporT needed</span>
+              <span class="kpi-sub" id="lab06-kpi-stir-sub">No carrier stamp needed</span>
             </div>
           </div>
 
@@ -427,10 +442,10 @@ a=rtcp-mux</code></pre>
               <table class="ve-table">
                 <thead>
                   <tr>
-                    <th>Protocol layer</th>
-                    <th>Hop 1 (origin &rarr; edge)</th>
-                    <th>Edge gateway / PBX translation</th>
-                    <th>Hop 2 (PBX &rarr; target)</th>
+                    <th>Layer</th>
+                    <th>Incoming (caller &rarr; edge)</th>
+                    <th>What the edge gateway / PBX translates</th>
+                    <th>Outgoing (PBX &rarr; destination)</th>
                   </tr>
                 </thead>
                 <tbody id="lab06-table-body"></tbody>
@@ -438,11 +453,11 @@ a=rtcp-mux</code></pre>
             </div>
             <div class="split-2">
               <div>
-                <div class="sec-label" style="margin-bottom:0.4rem;">Ingress SIP / SDP (Hop 1)</div>
+                <div class="sec-label" style="margin-bottom:0.4rem;">Incoming SIP / SDP (Hop 1)</div>
                 <pre><code id="lab06-sdp-in"></code></pre>
               </div>
               <div>
-                <div class="sec-label" style="margin-bottom:0.4rem;">Egress SIP / SDP (Hop 2)</div>
+                <div class="sec-label" style="margin-bottom:0.4rem;">Outgoing SIP / SDP (Hop 2)</div>
                 <pre><code id="lab06-sdp-out"></code></pre>
               </div>
             </div>
@@ -451,7 +466,7 @@ a=rtcp-mux</code></pre>
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            Configure <strong>WebRTC browser agent &rarr; PSTN mobile (+62...)</strong> with verified <strong>STIR/SHAKEN Attestation A</strong> to pass the check
+            Route a <strong>WebRTC browser agent</strong> to a <strong>real mobile number (+62...)</strong> with verified <strong>Grade A caller ID (STIR/SHAKEN)</strong> to pass the lab
           </span>
         </figcaption>
       </figure>
@@ -460,27 +475,27 @@ a=rtcp-mux</code></pre>
     <section id="socratic-check" class="section-block">
       <div class="sec-head">
         <span class="sec-label">Checks</span>
-        <h2>Check your WebRTC, STIR/SHAKEN, and voice AI intuition</h2>
+        <h2>Check your browser calling, caller ID, and AI bridge intuition</h2>
       </div>
       <div data-socratic-module="m6-pstn-trunks-webrtc"></div>
 
       <div class="callout">
         <div><span class="chip" data-st="ok">Done when</span></div>
         <p>
-          You can trace WebRTC-to-PSTN translation, explain why WebRTC bans SDES-SRTP, distinguish STIR/SHAKEN A/B/C, and explain 20&nbsp;ms RTP, VAD barge-in, and <code>REFER</code>.
+          You can trace every layer translated between a browser (WebRTC) and a carrier link (SIP trunk), explain why browsers require DTLS-SRTP instead of SDES, distinguish STIR/SHAKEN Grades A, B, and C, and explain why Voice AI bridges need 20&nbsp;ms streaming, VAD barge-in, and <code>REFER</code> handoffs.
         </p>
       </div>
     </section>
 
     <nav class="module-pager" aria-label="Module navigation">
-      <a class="btn" href="./05-pbx-call-control.html">&larr; Module 05: PBX call control</a>
-      <a class="btn-primary" href="./07-security-and-scale.html">Module 07: Security and scale &rarr;</a>
+      <a class="btn" href="./05-pbx-call-control.html">&larr; Module 05: Hold music, transfers, and group calls</a>
+      <a class="btn-primary" href="./07-security-and-scale.html">Module 07: Protecting and scaling your phone system &rarr;</a>
     </nav>
   </main>
 
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <span>Module 06 · PSTN trunks, WebRTC, and voice AI · E.164 / RFC 7118 / 5764 / 8224</span>
+      <span>Module 06 · Calling real phone numbers, browsers, and AI agents · E.164 / RFC 7118 / 5764 / 8224</span>
       <span><a href="../index.html">Overview</a> · <a href="../tutor.html">Tutor</a></span>
     </div>
   </footer>

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Telephony to SIP PBX — Interactive Course</title>
-  <meta name="description" content="Learn how phone calls work and how to build a SIP PBX through eight visual modules, browser labs, Python exercises, and a Socratic tutor." />
+  <title>Telephony to SIP PBX — From Raw Voice to Your Own Phone System</title>
+  <meta name="description" content="A beginner-friendly, hands-on path from how your voice becomes internet packets to building a complete SIP PBX phone system, with interactive labs and a Socratic tutor." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500&display=swap" rel="stylesheet" />
@@ -21,7 +21,7 @@
         <a class="nav-link" href="./index.html" aria-current="page">Overview</a>
         <a class="nav-link" href="./tutor.html">Tutor</a>
         <a class="nav-link" href="#modules">Modules</a>
-        <a class="nav-link" href="#python-labs">Python labs</a>
+        <a class="nav-link" href="#glossary">Glossary</a>
         <a class="skill-pill" href="./tutor.html">
           <span class="skill-pill-dot" aria-hidden="true"></span>
           <span data-skill-pill>0% · 0/8</span>
@@ -34,43 +34,44 @@
   <nav class="ve-toc" aria-label="Page sections">
     <div class="ve-toc-inner">
       <div class="ve-toc-links">
-        <a href="#answer">Overview</a>
-        <a href="#skill-map">Progress</a>
-        <a href="#modules">Modules</a>
-        <a href="#wireguard-bridge">Networking bridge</a>
+        <a href="#answer">Big picture</a>
+        <a href="#modules">Eight modules</a>
+        <a href="#skill-map">Your progress</a>
+        <a href="#wireguard-bridge">WireGuard bridge</a>
         <a href="#python-labs">Python labs</a>
+        <a href="#glossary">Plain-English glossary</a>
       </div>
-      <span class="pos">1 / 5</span>
+      <span class="pos">1 / 6</span>
     </div>
   </nav>
 
   <main class="page-shell">
     <header id="answer">
-      <div class="eyebrow">Interactive telephony course</div>
-      <h1>How phone calls work, and how to build a <span class="num">SIP PBX</span></h1>
+      <div class="eyebrow">Zero telecom background assumed</div>
+      <h1>From raw voice to your own <span class="num">phone system</span></h1>
       <p class="lead">
-        Start from how voice turns into packets. Work through SIP, RTP, NAT, and B2BUA call control until you can design and scale a real phone system.
+        Start with how a microphone turns speech into tiny internet packets. Learn how two phones find each other and ring, why home routers cause one-way audio, and how to build a real company phone system (called a PBX, controlled by SIP call-setup messages) with hold music, transfers, phone menus, and browser calling.
       </p>
       <div class="btn-row" style="margin-top: 24px;">
-        <a class="btn-primary" href="./tutor.html#diagnostic">Start 6-question diagnostic</a>
-        <a class="btn" href="./modules/00-copper-to-packets.html">Read Module 00</a>
+        <a class="btn-primary" href="./modules/00-copper-to-packets.html">Start Module 00</a>
+        <a class="btn" href="./tutor.html#diagnostic">Take 6-question placement</a>
       </div>
       <div class="meta-line">
-        <span>8 modules</span>
-        <span>8 browser labs</span>
-        <span>6 Python stdlib labs</span>
-        <span>Runs locally</span>
+        <span>8 interactive modules</span>
+        <span>6 runnable Python labs</span>
+        <span>Built-in Socratic tutor</span>
+        <span>Runs locally, no API keys</span>
       </div>
     </header>
 
-    <figure class="ve-figure" aria-label="End-to-end SIP PBX split between control signaling and voice media">
+    <figure class="ve-figure" aria-label="Big picture of how an internet phone system separates call setup from voice audio">
       <div class="ve-frame">
         <div class="ve-frame-head">
-          <span class="ve-frame-title">Signaling vs voice media inside a SIP PBX</span>
-          <span class="ve-frame-meta">Hover labels · dashed = SIP signaling · solid = RTP audio</span>
+          <span class="ve-frame-title">The big picture: every phone call has two separate paths</span>
+          <span class="ve-frame-meta">Hover any label · dashed = call setup (SIP) · solid = live voice (RTP)</span>
         </div>
         <div class="ve-stage">
-          <svg viewBox="0 0 960 368" role="img" aria-label="Caller behind NAT talks SIP to Edge Proxy and B2BUA while RTP audio flows through the Media Bridge to the PSTN">
+          <svg viewBox="0 0 960 368" role="img" aria-label="Caller phone sends call setup messages through the Edge Proxy and Phone System Core, while live voice flows through the Audio Bridge to the callee or mobile carrier">
             <defs>
               <marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                 <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
@@ -78,93 +79,93 @@
             </defs>
 
             <rect class="ve-bnd" x="14" y="16" width="218" height="308" rx="6" />
-            <text class="ve-bnd-t" x="26" y="36">Caller LAN / NAT</text>
+            <text class="ve-bnd-t" x="26" y="36">1. Caller (home or office)</text>
 
             <rect class="ve-bnd" x="256" y="16" width="448" height="308" rx="6" />
-            <text class="ve-bnd-t" x="268" y="36">SIP PBX (edge proxy + core)</text>
+            <text class="ve-bnd-t" x="268" y="36">2. Your phone system (SIP PBX)</text>
 
             <rect class="ve-bnd" x="728" y="16" width="218" height="308" rx="6" />
-            <text class="ve-bnd-t" x="740" y="36">Callee / PSTN carrier</text>
+            <text class="ve-bnd-t" x="740" y="36">3. Person you called</text>
 
             <path id="p-sig-a" class="ve-e is-sig is-info" data-ref="sip-plane" data-flow="ve-dot-sig" data-every="1150"
                   d="M 186 90 L 284 90" style="color:var(--info)" marker-end="url(#ah)" />
-            <text x="235" y="79" text-anchor="middle" font-size="11" class="mono">INVITE + SDP</text>
+            <text x="235" y="79" text-anchor="middle" font-size="11" class="mono">Ring request</text>
 
             <path id="p-sig-core" class="ve-e is-sig is-hot" data-ref="sip-plane b2bua" data-flow="ve-dot-hot" data-every="1250"
                   d="M 424 90 L 516 90" style="color:var(--accent)" marker-end="url(#ah)" />
-            <text x="470" y="79" text-anchor="middle" font-size="11" class="mono">Leg A &rarr; B</text>
+            <text x="470" y="79" text-anchor="middle" font-size="11" class="mono">Route A &rarr; B</text>
 
             <path id="p-sig-b" class="ve-e is-sig is-info" data-ref="sip-plane trunk" data-flow="ve-dot-sig" data-every="1150"
                   d="M 672 90 L 760 90" style="color:var(--info)" marker-end="url(#ah)" />
-            <text x="716" y="79" text-anchor="middle" font-size="11" class="mono">E.164 trunk</text>
+            <text x="716" y="79" text-anchor="middle" font-size="11" class="mono">Dial +1 / +62</text>
 
             <path class="ve-e is-sig" data-ref="registrar" d="M 355 126 L 355 158" style="color:var(--border-bright)" marker-end="url(#ah)" />
-            <text x="365" y="146" font-size="10.5" class="mono dim">401 auth + AoR</text>
+            <text x="365" y="146" font-size="10.5" class="mono dim">login + phonebook</text>
 
             <path class="ve-e is-sig" data-ref="rtp-bridge b2bua" d="M 594 126 L 594 236" style="color:var(--border-bright)" marker-end="url(#ah)" />
-            <text x="604" y="186" font-size="10.5" class="mono dim">alloc ports / SDP</text>
+            <text x="604" y="186" font-size="10.5" class="mono dim">open audio ports</text>
 
             <path id="p-rtp-a" class="ve-e is-ok" data-ref="rtp-plane rtp-bridge" data-flow="ve-dot-rtp" data-every="480"
                   d="M 186 274 L 512 274" style="color:var(--ok)" marker-end="url(#ah)" />
-            <text x="348" y="262" text-anchor="middle" font-size="11" class="mono">RTP / SRTP · 50 pkt/s (20 ms)</text>
+            <text x="348" y="262" text-anchor="middle" font-size="11" class="mono">Live voice · 50 small packets/sec</text>
 
             <path id="p-rtp-b" class="ve-e is-ok" data-ref="rtp-plane rtp-bridge trunk" data-flow="ve-dot-rtp" data-every="480"
                   d="M 672 274 L 760 274" style="color:var(--ok)" marker-end="url(#ah)" />
-            <text x="716" y="262" text-anchor="middle" font-size="11" class="mono">G.711 / Opus</text>
+            <text x="716" y="262" text-anchor="middle" font-size="11" class="mono">Audio stream</text>
 
             <g class="ve-n" data-ref="sip-plane rtp-plane">
               <rect class="box" x="34" y="56" width="152" height="68" rx="6" />
-              <text x="110" y="84" text-anchor="middle" font-size="13.5" font-weight="500">Phone / WebRTC</text>
-              <text x="110" y="103" text-anchor="middle" font-size="11" class="mono dim">192.168.1.50 (NAT)</text>
+              <text x="110" y="84" text-anchor="middle" font-size="13.5" font-weight="500">Caller's phone</text>
+              <text x="110" y="103" text-anchor="middle" font-size="11" class="mono dim">Desk phone or browser</text>
             </g>
 
             <g class="ve-n" data-ref="rtp-plane">
               <rect class="box" x="34" y="240" width="152" height="68" rx="6" />
-              <text x="110" y="268" text-anchor="middle" font-size="13.5" font-weight="500">NAT router</text>
-              <text x="110" y="287" text-anchor="middle" font-size="11" class="mono dim">rport + Sym RTP / ICE</text>
+              <text x="110" y="268" text-anchor="middle" font-size="13.5" font-weight="500">Home / office router</text>
+              <text x="110" y="287" text-anchor="middle" font-size="11" class="mono dim">Router firewall (Module 03)</text>
             </g>
 
             <g class="ve-n" data-ref="sip-plane registrar">
               <rect class="box" x="286" y="56" width="138" height="70" rx="6" />
-              <text x="355" y="84" text-anchor="middle" font-size="13.5" font-weight="500">Edge proxy</text>
-              <text x="355" y="103" text-anchor="middle" font-size="11" class="mono dim">Kamailio · TLS/WSS</text>
+              <text x="355" y="84" text-anchor="middle" font-size="13.5" font-weight="500">Front door proxy</text>
+              <text x="355" y="103" text-anchor="middle" font-size="11" class="mono dim">Security &amp; routing</text>
             </g>
 
             <g class="ve-n" data-ref="registrar">
               <rect class="box" x="286" y="160" width="138" height="58" rx="6" />
-              <text x="355" y="185" text-anchor="middle" font-size="13" font-weight="500">Registrar + CDR</text>
-              <text x="355" y="203" text-anchor="middle" font-size="11" class="mono dim">Redis TTL + SQL</text>
+              <text x="355" y="185" text-anchor="middle" font-size="13" font-weight="500">Phonebook &amp; logs</text>
+              <text x="355" y="203" text-anchor="middle" font-size="11" class="mono dim">Who is online + call logs</text>
             </g>
 
             <g class="ve-n is-key" data-ref="b2bua sip-plane">
               <rect class="box" x="516" y="56" width="156" height="70" rx="6" />
-              <text x="594" y="84" text-anchor="middle" font-size="13.5" font-weight="500">B2BUA core</text>
-              <text x="594" y="103" text-anchor="middle" font-size="11" class="mono dim">Dialplan · Hold · REFER</text>
+              <text x="594" y="84" text-anchor="middle" font-size="13.5" font-weight="500">Call brain (PBX core)</text>
+              <text x="594" y="103" text-anchor="middle" font-size="11" class="mono dim">Menus, hold, transfers</text>
             </g>
 
             <g class="ve-n is-ok" data-ref="rtp-bridge rtp-plane">
               <rect class="box" x="516" y="240" width="156" height="68" rx="6" />
-              <text x="594" y="268" text-anchor="middle" font-size="13.5" font-weight="500">RTP media bridge</text>
-              <text x="594" y="287" text-anchor="middle" font-size="11" class="mono dim">RTPEngine · Mix-minus</text>
+              <text x="594" y="268" text-anchor="middle" font-size="13.5" font-weight="500">Audio bridge</text>
+              <text x="594" y="287" text-anchor="middle" font-size="11" class="mono dim">Relays &amp; mixes voice</text>
             </g>
 
             <g class="ve-n" data-ref="trunk sip-plane">
               <rect class="box" x="762" y="56" width="166" height="68" rx="6" />
-              <text x="845" y="84" text-anchor="middle" font-size="13.5" font-weight="500">SIP trunk</text>
-              <text x="845" y="103" text-anchor="middle" font-size="11" class="mono dim">STIR/SHAKEN · ISUP</text>
+              <text x="845" y="84" text-anchor="middle" font-size="13.5" font-weight="500">Phone carrier link</text>
+              <text x="845" y="103" text-anchor="middle" font-size="11" class="mono dim">Link to real numbers</text>
             </g>
 
             <g class="ve-n" data-ref="trunk rtp-plane">
               <rect class="box" x="762" y="240" width="166" height="68" rx="6" />
-              <text x="845" y="268" text-anchor="middle" font-size="13.5" font-weight="500">PSTN / desk phone</text>
-              <text x="845" y="287" text-anchor="middle" font-size="11" class="mono dim">8 kHz G.711 · 160 B</text>
+              <text x="845" y="268" text-anchor="middle" font-size="13.5" font-weight="500">Mobile or desk phone</text>
+              <text x="845" y="287" text-anchor="middle" font-size="11" class="mono dim">Hears voice in &lt; 150 ms</text>
             </g>
 
             <g class="ve-dim is-key">
               <line x1="110" y1="350" x2="845" y2="350" />
               <line x1="106" y1="354" x2="114" y2="346" />
               <line x1="841" y1="354" x2="849" y2="346" />
-              <text x="478" y="342" text-anchor="middle" font-size="11.5" class="mono">One-way voice budget &le; 150 ms (ITU-T G.114)</text>
+              <text x="478" y="342" text-anchor="middle" font-size="11.5" class="mono">Keep one-way voice delay under 150 ms so people do not talk over each other</text>
             </g>
 
             <g class="ve-dots"></g>
@@ -172,113 +173,113 @@
         </div>
         <div class="kpis">
           <div class="kpi">
-            <span class="kpi-label">Voice packet</span>
+            <span class="kpi-label">Voice slice</span>
             <span class="kpi-val">20 ms</span>
-            <span class="kpi-sub">50 packets/s</span>
+            <span class="kpi-sub">50 audio packets/sec</span>
           </div>
           <div class="kpi">
-            <span class="kpi-label">G.711 wire rate</span>
+            <span class="kpi-label">Standard voice rate</span>
             <span class="kpi-val">80 kbps</span>
-            <span class="kpi-sub">160 B + 40 B header</span>
+            <span class="kpi-sub">Audio + network headers</span>
           </div>
           <div class="kpi">
-            <span class="kpi-label">Missing ACK timeout</span>
+            <span class="kpi-label">Classic call-drop timer</span>
             <span class="kpi-val is-accent">32.0 s</span>
-            <span class="kpi-sub">64 &times; T1 (500 ms)</span>
+            <span class="kpi-sub">Hangs up if confirm (ACK) is lost</span>
           </div>
           <div class="kpi">
-            <span class="kpi-label">Delay target</span>
+            <span class="kpi-label">Feels natural</span>
             <span class="kpi-val is-ok">&le; 150 ms</span>
-            <span class="kpi-sub">One-way mouth-to-ear</span>
+            <span class="kpi-sub">Mouth-to-ear target</span>
           </div>
         </div>
       </div>
       <figcaption>
         <span class="fig-n">Fig. 1</span>
         <span>
-          <span class="term" data-ref="sip-plane">SIP signaling</span> sets up and controls calls through the
-          <span class="term" data-ref="registrar">Registrar</span> and <span class="term" data-ref="b2bua">B2BUA</span>, while
-          <span class="term" data-ref="rtp-plane">RTP audio</span> streams separately through the
-          <span class="term" data-ref="rtp-bridge">Media Bridge</span> to the <span class="term" data-ref="trunk">SIP trunk</span>
+          <span class="term" data-ref="sip-plane">Call setup messages (SIP)</span> dial, hold, and transfer calls through the
+          <span class="term" data-ref="registrar">phonebook</span> and <span class="term" data-ref="b2bua">call brain</span>, while
+          <span class="term" data-ref="rtp-plane">live voice packets (RTP)</span> flow separately through the
+          <span class="term" data-ref="rtp-bridge">audio bridge</span> out to the <span class="term" data-ref="trunk">phone carrier</span>
         </span>
       </figcaption>
     </figure>
 
-    <section id="skill-map" class="section-block">
-      <div class="sec-head">
-        <span class="sec-label">Progress</span>
-        <h2>Track mastery from 0 to 5 across all eight modules</h2>
-      </div>
-      <div class="prose">
-        <p>
-          The diagnostic places you up to <code>2/5</code>. Reaching <code>4/5</code> requires passing a module's Socratic checks and interactive lab. Level <code>5/5</code> requires defending its edge-case check.
-        </p>
-      </div>
-      <div data-skill-map data-path-prefix="./"></div>
-    </section>
-
     <section id="modules" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">Modules</span>
-        <h2>Eight modules from copper voice to a production PBX</h2>
+        <span class="sec-label">Eight modules</span>
+        <h2>Follow the story from one voice wave to a full phone system</h2>
       </div>
       <div class="prose">
         <p>
-          Read in order. Each module starts with a real call failure, explains the mechanism with a diagram, gives you a local simulator to test it, and ends with Socratic checks.
+          Every module introduces one real problem in plain English first, shows you the mechanism visually, lets you poke it in a live browser sandbox, and checks your understanding with Socratic questions.
         </p>
       </div>
       <div id="module-directory" class="module-list"></div>
     </section>
 
+    <section id="skill-map" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Your progress</span>
+        <h2>Earn levels 0 to 5 by predicting outcomes and solving labs</h2>
+      </div>
+      <div class="prose">
+        <p>
+          You start at <code>0/5</code> (or up to <code>2/5</code> via the placement quiz). Level <code>4/5</code> means you solved a module's interactive lab and Socratic checks; <code>5/5</code> means you defended its tricky edge case too.
+        </p>
+      </div>
+      <div data-skill-map data-path-prefix="./"></div>
+    </section>
+
     <section id="wireguard-bridge" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">Networking bridge</span>
-        <h2>If you know WireGuard and Tailscale, half of VoIP already maps over</h2>
+        <span class="sec-label">WireGuard bridge</span>
+        <h2>Already read WireGuard to Tailscale? Half of internet calling (VoIP) is the same plumbing</h2>
       </div>
       <div class="reading-grid">
         <div class="prose">
           <p>
-            VoIP uses different RFC names for the same packet-networking problems: control plane vs data plane, NAT pinholes, and relays when hole punching fails.
+            Phone engineering sounds scary only because its names are 30 years old. Under the hood, it solves the exact same problems you saw in WireGuard and Tailscale.
           </p>
         </div>
         <aside class="margin-note">
-          <span class="mn-title">Self-contained</span>
-          Each module explains its networking concepts from scratch. Use this table as a shortcut if you finished <code>wireguard-to-tailscale</code>.
+          <span class="mn-title">Zero background required</span>
+          You do not need to have read <code>wireguard-to-tailscale</code> — every module explains routers, UDP, and relays from scratch.
         </aside>
       </div>
       <div class="table-wrap">
         <table class="ve-table">
           <thead>
             <tr>
-              <th>Networking concept</th>
-              <th>Telephony equivalent</th>
+              <th>Everyday idea (WireGuard &rarr; Tailscale)</th>
+              <th>What phone engineers call it</th>
               <th>Module</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>Control plane vs data plane</td>
-              <td><strong>SIP</strong> sets up calls; <strong>RTP</strong> streams 20&nbsp;ms voice packets on separate UDP ports.</td>
+              <td>Central phonebook vs direct data pipe</td>
+              <td><strong>SIP</strong> (sets up the call) vs <strong>RTP</strong> (carries your voice)</td>
               <td><a href="./modules/01-sip-signaling.html">01</a> &amp; <a href="./modules/02-sdp-rtp-quality.html">02</a></td>
             </tr>
             <tr>
-              <td>UDP vs TCP</td>
-              <td>RTP skips TCP retries because waiting 200&nbsp;ms for a lost syllable stalls live speech.</td>
+              <td>Fire-and-forget postcards (UDP) vs tracked delivery (TCP)</td>
+              <td>Voice uses <strong>UDP</strong> because waiting to resend a lost syllable stalls live conversation</td>
               <td><a href="./modules/00-copper-to-packets.html">00</a> &amp; <a href="./modules/02-sdp-rtp-quality.html">02</a></td>
             </tr>
             <tr>
-              <td>NAT router table</td>
-              <td>NAT rewrites outer IP/UDP, not SDP <code>c=IN IP4 192.168.x.x</code>, causing one-way audio until <code>rport</code> and Symmetric RTP fix it.</td>
+              <td>Router receptionist &amp; sticky notes (NAT)</td>
+              <td>Your phone writes its private Wi-Fi IP inside the call setup letter, causing <strong>one-way audio</strong></td>
               <td><a href="./modules/03-nat-traversal.html">03</a></td>
             </tr>
             <tr>
-              <td>Symmetric NAT + DERP relay</td>
-              <td>STUN breaks behind Symmetric NAT; <strong>TURN</strong> or <strong>RTPEngine</strong> relays audio instead.</td>
+              <td>Strict NAT + DERP relay server</td>
+              <td>Public-IP checks (<strong>STUN</strong>) fail on strict routers; a relay server (<strong>TURN</strong> or <strong>RTPEngine</strong>) forwards audio instead</td>
               <td><a href="./modules/03-nat-traversal.html">03</a></td>
             </tr>
             <tr>
-              <td>Tailnet Lock signing</td>
-              <td><strong>STIR/SHAKEN</strong> signs Caller ID numbers so carriers can verify ownership.</td>
+              <td>Tailnet Lock wax seal (signatures)</td>
+              <td><strong>STIR/SHAKEN</strong> signs caller ID numbers so scammers cannot fake your phone number</td>
               <td><a href="./modules/06-pstn-trunks-webrtc.html">06</a></td>
             </tr>
           </tbody>
@@ -289,11 +290,11 @@
     <section id="python-labs" class="section-block">
       <div class="sec-head">
         <span class="sec-label">Python labs</span>
-        <h2>Six standard-library labs you run locally</h2>
+        <h2>Six runnable labs using Python standard library only</h2>
       </div>
       <div class="prose">
         <p>
-          Each lab isolates one PBX mechanism in Python 3.11+ with no external packages. Run <code>make all</code> to see every trace or <code>make test</code> to verify the unit tests.
+          Every concept in the browser also ships as readable Python code with unit tests — no packages to install, no root privileges needed. Run <code>make all</code> to watch every protocol trace or <code>make test</code> to run all 44 tests.
         </p>
       </div>
       <div class="table-wrap">
@@ -302,7 +303,7 @@
             <tr>
               <th>Lab</th>
               <th>Modules</th>
-              <th>Mechanism</th>
+              <th>What the code builds</th>
               <th>Command</th>
             </tr>
           </thead>
@@ -310,39 +311,79 @@
             <tr>
               <td><code>01-sip-parser-fsm</code></td>
               <td>00–01</td>
-              <td>RFC 3261 parser, Via/Record-Route/Contact routing, 32&nbsp;s missing-ACK timer FSM</td>
+              <td>Parses real SIP messages, routes replies, and reproduces the 32-second missing-confirm (ACK) drop</td>
               <td><code>make lab-01</code></td>
             </tr>
             <tr>
               <td><code>02-registrar-digest</code></td>
               <td>01, 04</td>
-              <td>401 Digest Auth (MD5 and SHA-256) and multi-contact TTL location store</td>
+              <td>Phone login server with hashed challenge auth (Digest) and multi-device ring lookup</td>
               <td><code>make lab-02</code></td>
             </tr>
             <tr>
               <td><code>03-rtp-jitter-dtmf</code></td>
               <td>00, 02</td>
-              <td>12-byte binary RTP, G.711 &mu;-law, jitter estimator, adaptive buffer, RFC 4733 DTMF</td>
+              <td>Packs real 12-byte audio packets, smooths bumpy jitter, and decodes keypad button presses</td>
               <td><code>make lab-03</code></td>
             </tr>
             <tr>
               <td><code>04-nat-symmetric-rtp</code></td>
               <td>03</td>
-              <td>Cone vs Symmetric NAT, one-way audio, <code>rport</code>, Symmetric RTP latch, TURN relay</td>
+              <td>Simulates home vs corporate routers, breaks audio one-way, then repairs it by replying to the voice source (Symmetric RTP) or via relay (TURN)</td>
               <td><code>make lab-04</code></td>
             </tr>
             <tr>
               <td><code>05-mini-b2bua-pbx</code></td>
               <td>04–05</td>
-              <td>In-memory B2BUA PBX: dialplan, RTP bridge, hold/MoH, REFER transfers, mix-minus, CDRs</td>
+              <td>A working mini office phone system: call routing rules (dialplan), ring groups, hold music, call transfers, 3-way mixing, and call logs</td>
               <td><code>make lab-05</code></td>
             </tr>
             <tr>
               <td><code>06-edge-security-scale</code></td>
               <td>06–07</td>
-              <td>Flood limiter, E.164 + STIR/SHAKEN check, DNS SRV failover, graceful drain, HEP traces</td>
+              <td>Blocks scanner floods and toll fraud, checks caller ID signatures, drains servers with zero dropped calls</td>
               <td><code>make lab-06</code></td>
             </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="glossary" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Plain-English glossary</span>
+        <h2>Every telecom acronym in one plain sentence</h2>
+      </div>
+      <div class="prose">
+        <p>
+          Bookmark this table whenever a three-letter acronym pops up. Every single one maps to a simple physical job.
+        </p>
+      </div>
+      <div class="table-wrap">
+        <table class="ve-table">
+          <thead>
+            <tr>
+              <th>Term</th>
+              <th>Stands for</th>
+              <th>Plain-English meaning</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>PSTN</strong></td><td>Public Switched Telephone Network</td><td>The classic worldwide phone network of landlines, mobile towers, and phone carriers.</td></tr>
+            <tr><td><strong>VoIP</strong></td><td>Voice over IP</td><td>Sending phone calls as regular internet packets instead of dedicated phone wires.</td></tr>
+            <tr><td><strong>SIP</strong></td><td>Session Initiation Protocol</td><td>Text messages (like HTTP) that dial, ring, hold, transfer, and hang up a call. Never carries audio.</td></tr>
+            <tr><td><strong>SDP</strong></td><td>Session Description Protocol</td><td>A short menu tucked inside SIP saying "I speak these audio formats, send voice to IP X port Y."</td></tr>
+            <tr><td><strong>RTP</strong></td><td>Real-time Transport Protocol</td><td>The stream of small UDP packets (50 per second) that carry your actual spoken voice.</td></tr>
+            <tr><td><strong>PBX</strong></td><td>Private Branch Exchange</td><td>A company's own phone system — handles office extensions, phone menus, hold music, and call routing.</td></tr>
+            <tr><td><strong>SIP Proxy</strong></td><td>Forwarding server</td><td>Forwards call setup messages between two phones without sitting in the middle of the audio.</td></tr>
+            <tr><td><strong>B2BUA</strong></td><td>Back-to-Back User Agent</td><td>A phone server holding two separate calls (caller &harr; PBX and PBX &harr; callee) so it can play music, record, or transfer.</td></tr>
+            <tr><td><strong>Codec</strong></td><td>Coder-Decoder</td><td>The recipe for turning sound waves into bytes (e.g. classic G.711 or modern internet Opus).</td></tr>
+            <tr><td><strong>DTMF</strong></td><td>Dual-Tone Multi-Frequency</td><td>Phone keypad button presses (<code>0–9</code>, <code>*</code>, <code>#</code>) used to navigate "Press 1 for support" menus.</td></tr>
+            <tr><td><strong>NAT</strong></td><td>Network Address Translation</td><td>Your home/office router sharing one public internet address across all local devices.</td></tr>
+            <tr><td><strong>STUN / TURN / ICE</strong></td><td>NAT traversal toolkit</td><td>STUN checks your public IP; TURN relays audio when strict routers block direct calls; ICE picks the best path.</td></tr>
+            <tr><td><strong>SIP Trunk</strong></td><td>Internet phone line to a carrier</td><td>The bridge connecting your private office PBX to real global phone numbers (<code>+1</code>, <code>+62</code>, etc.).</td></tr>
+            <tr><td><strong>CDR</strong></td><td>Call Detail Record</td><td>The database log row saved when a call ends (who called, total duration, billable talk seconds, hangup reason).</td></tr>
+            <tr><td><strong>SBC</strong></td><td>Session Border Controller</td><td>A security guard at the edge of your phone system blocking spam bots, toll fraud, and broken packets.</td></tr>
           </tbody>
         </table>
       </div>
@@ -351,8 +392,8 @@
 
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <span>Telephony to SIP PBX · Local HTML/JS and Python 3 stdlib</span>
-      <span><a href="./tutor.html">Tutor</a> · <a href="./modules/00-copper-to-packets.html">Module 00 &rarr;</a></span>
+      <span>Telephony to SIP PBX · Plain HTML/JS and Python 3 standard library</span>
+      <span><a href="./tutor.html">Tutor</a> · <a href="./modules/00-copper-to-packets.html">Start Module 00 &rarr;</a></span>
     </div>
   </footer>
 
@@ -392,7 +433,6 @@
               </div>
               <div class="mod-meta">
                 ${chip}
-                <span class="chip">${m.rfcs[0]}</span>
               </div>
             </a>
           `);

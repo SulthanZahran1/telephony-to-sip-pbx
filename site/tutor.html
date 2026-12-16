@@ -34,11 +34,11 @@
     <div class="ve-toc-inner">
       <div class="ve-toc-links">
         <a href="#skill-map">Skill map</a>
-        <a href="#diagnostic">Diagnostic</a>
+        <a href="#diagnostic">Placement</a>
         <a href="#drill">Module drill</a>
         <a href="#review">Spaced review</a>
         <a href="#exam">Final exam</a>
-        <a href="#sync">Sync</a>
+        <a href="#sync">Save &amp; sync</a>
       </div>
       <span class="pos">1 / 6</span>
     </div>
@@ -90,7 +90,7 @@
       </div>
       <div class="prose">
         <p>
-          Modules at level <code>2+</code> come due in 7 days (levels &lt; 4) or 21 days (levels 4–5). Missing a cold review lowers the module by one level.
+          Modules at level <code>2+</code> come due in 7 days (levels &lt; 4) or 21 days (levels 4–5). Missing a memory review lowers the module by one level.
         </p>
       </div>
       <div id="wb-review"></div>
@@ -103,7 +103,7 @@
       </div>
       <div class="prose">
         <p>
-          Closed-book check covering all eight modules plus a WebRTC-to-PSTN incident with one-way audio, broken DTMF, and a 32-second disconnect. Pass at <code>8 / 9</code> including the outage question.
+          Closed-book check covering all eight modules plus one real-world outage (a browser-to-phone-network call with one-way audio, broken keypad menus, and a 32-second disconnect). Pass with <code>8 / 9</code> including the outage question.
         </p>
       </div>
       <div id="wb-exam"></div>
@@ -111,8 +111,8 @@
 
     <section id="sync" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">Sync</span>
-        <h2>Share state with the Python CLI or a chat tutor</h2>
+        <span class="sec-label">Save &amp; sync</span>
+        <h2>Back up or sync progress with the terminal or an AI tutor</h2>
       </div>
       <div class="split-2">
         <div class="callout" style="max-width:none;">
@@ -129,11 +129,11 @@
           <div id="sync-status" class="socratic-context"></div>
         </div>
         <div class="callout" style="max-width:none;">
-          <div><span class="chip" data-st="ok">Resume block</span></div>
-          <p>Paste this into any chat model or <code>make tutor</code> to continue live teach-back drills.</p>
+          <div><span class="chip" data-st="ok">AI tutor summary</span></div>
+          <p>Paste this summary into any chat model or <code>make tutor</code> to continue live teach-back drills.</p>
           <pre id="handoff-preview" class="ascii-map" style="max-height:220px;"></pre>
           <div class="btn-row">
-            <button type="button" class="btn" id="btn-copy-handoff">Copy handoff</button>
+            <button type="button" class="btn" id="btn-copy-handoff">Copy summary</button>
           </div>
         </div>
       </div>
@@ -309,7 +309,7 @@
         host.innerHTML = `
           <div class="socratic-panel">
             <div class="socratic-head">
-              <span class="sec-label">Cold review · Module ${activeReviewMod.num}</span>
+              <span class="sec-label">Memory review · Module ${activeReviewMod.num}</span>
               <span class="chip" data-st="warn">Miss lowers level by 1</span>
             </div>
             <div class="socratic-body">
@@ -383,7 +383,8 @@
               const ok = examState.answers[q.id] === q.correct;
               if (ok) correctCount += 1;
               if (q.isCapstone && ok) capstoneOk = true;
-              return `<tr><td>${esc(q.prompt.slice(0, 68))}…</td><td><span class="chip" data-st="${ok ? 'ok' : 'risk'}">${ok ? 'Pass' : 'Miss'}</span></td><td>${esc(q.explanation)}</td></tr>`;
+              const snippet = q.prompt.length > 72 ? q.prompt.slice(0, 72).replace(/\s+\S*$/, '') + '…' : q.prompt;
+              return `<tr><td>${esc(snippet)}</td><td><span class="chip" data-st="${ok ? 'ok' : 'risk'}">${ok ? 'Pass' : 'Miss'}</span></td><td>${esc(q.explanation)}</td></tr>`;
             })
             .join('');
           const passed = correctCount >= 8 && capstoneOk;
@@ -422,7 +423,7 @@
           <div class="socratic-panel">
             <div class="socratic-head">
               <span class="sec-label">Question ${examState.idx + 1} of ${qs.length}</span>
-              ${q.isCapstone ? '<span class="chip" data-st="warn">Outage capstone</span>' : '<span class="chip" data-st="info">Closed-book</span>'}
+              ${q.isCapstone ? '<span class="chip" data-st="warn">Outage scenario</span>' : '<span class="chip" data-st="info">Closed-book</span>'}
             </div>
             <div class="socratic-body">
               <h3 class="socratic-q">${esc(q.prompt)}</h3>
@@ -478,7 +479,7 @@
           a.download = 'progress.json';
           a.click();
           URL.revokeObjectURL(url);
-          document.getElementById('sync-status').textContent = 'Saved progress.json. Copy to tutor/progress.json to sync with `make status`.';
+          document.getElementById('sync-status').innerHTML = 'Saved <code>progress.json</code>. Copy to <code>tutor/progress.json</code> to sync with <code>make status</code>.';
         });
 
         document.getElementById('input-import-json').addEventListener('change', async (e) => {
@@ -509,7 +510,7 @@
           try {
             await navigator.clipboard.writeText(text);
             btn.textContent = 'Copied';
-            setTimeout(() => (btn.textContent = 'Copy handoff'), 1800);
+            setTimeout(() => (btn.textContent = 'Copy summary'), 1800);
           } catch {
             window.prompt('Copy handoff block:', text);
           }

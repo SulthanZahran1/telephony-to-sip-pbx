@@ -1,6 +1,6 @@
-/* Module 06 Interactive Lab: Multi-Boundary Edge Protocol Translator
- * Translates Transport, Media Security, Codec/Sample Rate, and E.164 + STIR/SHAKEN Identity
- * across Origin | Edge Gateway + PBX | ITSP Trunk / Target.
+/* Module 06 Interactive Lab: Edge Protocol Translator
+ * Translates Transport, Audio Encryption, Codec/Sample Rate, and E.164 + STIR/SHAKEN Caller ID
+ * across Caller | Edge Gateway + PBX | Phone Carrier / Destination.
  * Verifies lab pass on WebRTC Browser Agent -> PSTN Mobile (+62...) with verified STIR Attestation A.
  */
 (() => {
@@ -9,15 +9,15 @@
   const CALLERS = {
     webrtc: {
       name: 'WebRTC browser agent',
-      short: 'Browser (SIP.js)',
-      transport: 'WSS (TCP 443 · RFC 7118)',
+      short: 'Browser (Chrome/SIP.js)',
+      transport: 'WebSocket over TLS (WSS 443 · RFC 7118)',
       shortTrans: 'WSS',
-      crypto: 'DTLS-SRTP (a=fingerprint · PFS)',
+      crypto: 'DTLS-SRTP (direct key exchange · forward secrecy)',
       shortCrypto: 'DTLS-SRTP',
-      codec: 'Opus 48 kHz (PT 111)',
+      codec: 'Opus 48 kHz HD (payload #111)',
       shortCodec: 'Opus 48k',
-      identity: 'Browser session -> Ext 1001',
-      natDtmf: 'ICE + RTCP-mux · RFC 4733 (101)',
+      identity: 'Browser login → Ext 1001',
+      natDtmf: 'ICE + RTCP-mux · Keypad RFC 4733 (101)',
       sdp: [
         'INVITE sip:TARGET@pbx.example.com SIP/2.0',
         'Via: SIP/2.0/WSS df7jal23ls0d.invalid;branch=z9hG4bK-w1',
@@ -31,16 +31,16 @@
       ]
     },
     desk: {
-      name: 'Desk SIP phone',
+      name: 'Office desk phone',
       short: 'Desk phone (1001)',
       transport: 'SIP over TLS (TCP 5061)',
       shortTrans: 'TLS',
-      crypto: 'SDES-SRTP (a=crypto: in SDP)',
+      crypto: 'SDES-SRTP (key written in SDP)',
       shortCrypto: 'SDES-SRTP',
-      codec: 'G.711 PCMU 8 kHz (PT 0)',
+      codec: 'G.711 PCMU 8 kHz (payload #0)',
       shortCodec: 'G.711 8k',
-      identity: 'Internal Ext 1001',
-      natDtmf: 'rport + Sym RTP · RFC 4733 (101)',
+      identity: 'Office extension 1001',
+      natDtmf: 'rport + Symmetric RTP · Keypad (101)',
       sdp: [
         'INVITE sip:TARGET@pbx.local SIP/2.0',
         'Via: SIP/2.0/TLS 10.0.1.15:5061;rport;branch=z9hG4bK-d1',
@@ -53,15 +53,15 @@
     },
     ai: {
       name: 'AI voice agent',
-      short: 'AI pipeline (LiveKit)',
-      transport: 'WSS / AudioSocket + B2BUA control',
-      shortTrans: 'WSS/ESL',
-      crypto: 'DTLS-SRTP (WebRTC ingress)',
+      short: 'AI voice bridge',
+      transport: 'WSS / AudioSocket + live B2BUA control',
+      shortTrans: 'WSS/Audio',
+      crypto: 'DTLS-SRTP (WebRTC audio link)',
       shortCrypto: 'DTLS-SRTP',
-      codec: 'Opus 48 kHz / 16 kHz PCM + VAD',
+      codec: 'Opus 48 kHz / 16 kHz PCM + barge-in',
       shortCodec: 'Opus/PCM',
-      identity: 'AI agent ai-support-01 (REFER capable)',
-      natDtmf: 'ICE + VAD barge-in · RFC 4733 (101)',
+      identity: 'AI agent ai-support-01 (can REFER)',
+      natDtmf: 'ICE + VAD barge-in · Keypad (101)',
       sdp: [
         'INVITE sip:TARGET@pbx.example.com SIP/2.0',
         'From: "AI Concierge" <sip:ai-support-01@pbx.example.com>;tag=ai09',
@@ -75,70 +75,70 @@
 
   const DESTS = {
     pstn: {
-      name: 'PSTN mobile (+62 812-5550-0199)',
-      short: 'PSTN mobile (+62...)',
+      name: 'Real mobile number (+62 812-5550-0199)',
+      short: 'Mobile (+62...)',
       targetUri: '+6281255500199',
-      transport: 'SIP trunk TLS / UDP (5061/5060)',
+      transport: 'Carrier SIP trunk TLS / UDP (5061/5060)',
       shortTrans: 'TLS/UDP',
       crypto: 'Plain RTP or carrier SDES-SRTP',
       shortCrypto: 'SDES/RTP',
-      codec: 'G.711 PCMU/PCMA 8 kHz (PT 0/8)',
+      codec: 'G.711 PCMU/PCMA 8 kHz (payload #0/8)',
       shortCodec: 'G.711 8k',
       isPstn: true,
-      natDtmf: 'No ICE · Symmetric RTP · RFC 4733 (101)'
+      natDtmf: 'No ICE · Symmetric RTP · Keypad (101)'
     },
     ext: {
-      name: 'Internal extension 1002',
+      name: 'Office extension 1002',
       short: 'Desk Ext 1002',
       targetUri: '1002',
       transport: 'SIP over TLS (TCP 5061)',
       shortTrans: 'TLS',
-      crypto: 'SDES-SRTP (internal LAN)',
+      crypto: 'SDES-SRTP (office network)',
       shortCrypto: 'SDES-SRTP',
-      codec: 'G.711 PCMU 8 kHz (PT 0)',
+      codec: 'G.711 PCMU 8 kHz (payload #0)',
       shortCodec: 'G.711 8k',
       isPstn: false,
-      natDtmf: 'No ICE · LAN RTP · RFC 4733 (101)'
+      natDtmf: 'No ICE · Office audio · Keypad (101)'
     },
     webrtc_peer: {
-      name: 'WebRTC peer (browser)',
-      short: 'WebRTC peer',
+      name: 'Remote browser agent (WebRTC)',
+      short: 'Remote browser',
       targetUri: 'agent-1002',
-      transport: 'WSS (TCP 443 · RFC 7118)',
+      transport: 'WebSocket over TLS (WSS 443 · RFC 7118)',
       shortTrans: 'WSS',
-      crypto: 'DTLS-SRTP (a=fingerprint · PFS)',
+      crypto: 'DTLS-SRTP (direct key exchange · forward secrecy)',
       shortCrypto: 'DTLS-SRTP',
-      codec: 'Opus 48 kHz (PT 111)',
+      codec: 'Opus 48 kHz HD (payload #111)',
       shortCodec: 'Opus 48k',
       isPstn: false,
-      natDtmf: 'ICE + RTCP-mux · RFC 4733 (101)'
+      natDtmf: 'ICE + RTCP-mux · Keypad (101)'
     }
   };
 
   const STIR_MODES = {
     verified: {
       grade: 'A',
-      label: 'Attestation A (full)',
+      label: 'Grade A (full)',
       chip: 'ok',
       header: 'Identity: eyJhbGciOiJFUzI1NiIsInBwdCI6InNoYWtlbiJ9...;info=<https://cert.carrier.net/sti.pem>;alg=ES256;ppt="shaken"  // attest:"A"',
-      action: 'STI-AS verifies DID ownership (+14155550100) and signs PASSporT JWT Attestation A',
-      result: 'E.164 +14155550100 -> +6281255500199 · STIR A (verified)'
+      action: 'Carrier confirms you own +14155550100 and signs a Grade A caller ID passport',
+      result: 'E.164 +14155550100 → +6281255500199 · Grade A (verified)'
     },
     unverified: {
       grade: 'B',
-      label: 'Attestation B (partial)',
+      label: 'Grade B (partial)',
       chip: 'warn',
       header: 'Identity: eyJhbGciOiJFUzI1NiIsInBwdCI6InNoYWtlbiJ9...;ppt="shaken"  // attest:"B" (foreign DID)',
-      action: 'Customer authenticated, DID not owned on this trunk -> signs Attestation B (partial)',
-      result: 'E.164 +14155550100 -> +6281255500199 · STIR B (partial)'
+      action: 'Carrier knows your account, but cannot prove you own that outside number → signs Grade B',
+      result: 'E.164 +14155550100 → +6281255500199 · Grade B (partial)'
     },
     gateway: {
       grade: 'C',
-      label: 'Attestation C (gateway)',
+      label: 'Grade C (gateway)',
       chip: 'risk',
       header: 'Identity: eyJhbGciOiJFUzI1NiIsInBwdCI6InNoYWtlbiJ9...;ppt="shaken"  // attest:"C" (transit)',
-      action: 'No direct customer check -> gateway transit stamp Attestation C (high spam risk)',
-      result: 'E.164 +14155550100 -> +6281255500199 · STIR C (gateway)'
+      action: 'Unknown outside transit call → stamped Grade C (likely flagged as spam)',
+      result: 'E.164 +14155550100 → +6281255500199 · Grade C (spam risk)'
     }
   };
 
@@ -168,22 +168,22 @@
     const addsIce = state.caller === 'desk' && state.dest === 'webrtc_peer';
 
     const edgeTransport = needsTransportBridge
-      ? `Kamailio edge converts ${c.shortTrans} -> ${d.shortTrans}`
-      : `Kamailio proxies ${c.shortTrans}`;
+      ? `Kamailio edge translates ${c.shortTrans} → ${d.shortTrans}`
+      : `Kamailio forwards ${c.shortTrans} directly`;
     const edgeCrypto = needsCryptoBridge
-      ? `RTPEngine terminates ${c.shortCrypto} and re-encrypts ${d.shortCrypto}`
-      : `Matching ${c.shortCrypto} profile`;
+      ? `RTPEngine decrypts ${c.shortCrypto} and re-encrypts as ${d.shortCrypto}`
+      : `Both sides already use ${c.shortCrypto}`;
     const edgeCodec = needsTranscode
-      ? `User-space DSP transcodes ${c.shortCodec} <-> ${d.shortCodec} (48k <-> 8k resample)`
-      : `Zero-copy kernel passthrough (${c.shortCodec})`;
+      ? `Converts audio in CPU (${c.shortCodec} ↔ ${d.shortCodec}, resamples 48k ↔ 8k)`
+      : `Fast passthrough without decoding (${c.shortCodec})`;
     const edgeIdentity = d.isPstn
-      ? `B2BUA rewrites Ext -> E.164 PAI; ${stir.action}`
-      : 'Internal SIP AoR lookup (no STIR/SHAKEN on LAN)';
+      ? `PBX maps Ext 1001 → +14155550100; ${stir.action}`
+      : 'Internal extension lookup (no STIR/SHAKEN stamp needed)';
     const edgeIce = stripsIce
-      ? 'RTPEngine terminates ICE and RTCP-mux; strips a=candidate before egress'
+      ? 'RTPEngine finishes ICE and RTCP-mux at the edge and strips browser ICE lines'
       : addsIce
-      ? 'RTPEngine generates ICE candidates and DTLS fingerprint for remote browser'
-      : 'Symmetric RTP / ICE pass through; RFC 4733 PT 101 preserved';
+      ? 'RTPEngine creates ICE candidates and a DTLS fingerprint for the remote browser'
+      : 'Router traversal passes through; keypad RFC 4733 (payload #101) kept intact';
 
     const sdpIn = c.sdp.map((line) => line.replace('TARGET', d.targetUri)).join('\n');
     const sdpOutLines = d.isPstn
@@ -193,8 +193,8 @@
           'From: <sip:+14155550100@pbx.example.com>;tag=b2b-77',
           'P-Asserted-Identity: <sip:+14155550100@pbx.example.com>',
           stir.header,
-          'c=IN IP4 203.0.113.10  // RTPEngine public IP',
-          'm=audio 34200 RTP/SAVP 0 8 101  // ICE and DTLS stripped',
+          'c=IN IP4 203.0.113.10  // Edge RTPEngine public IP',
+          'm=audio 34200 RTP/SAVP 0 8 101  // Browser ICE and DTLS stripped',
           'a=rtpmap:0 PCMU/8000',
           'a=rtpmap:101 telephone-event/8000'
         ]
@@ -217,8 +217,8 @@
         ];
 
     const summary = d.isPstn
-      ? `${c.name} calling ${d.name}: edge gateway bridges ${c.shortTrans} -> ${d.shortTrans}, converts ${c.shortCrypto} -> ${d.shortCrypto}, ${needsTranscode ? `transcodes ${c.shortCodec} -> ${d.shortCodec} in DSP` : 'keeps G.711 passthrough'}, and signs outbound E.164 with ${stir.label}.`
-      : `${c.name} calling ${d.name}: private call stays inside the enterprise boundary (${c.shortTrans} -> ${d.shortTrans}, ${needsTranscode ? `${c.shortCodec} <-> ${d.shortCodec} transcoded` : `native ${c.shortCodec} passthrough`}). Switch destination to PSTN mobile to inspect E.164 and STIR/SHAKEN signing.`;
+      ? `${c.name} dialing ${d.name}: the edge translator converts ${c.shortTrans} → ${d.shortTrans}, switches encryption from ${c.shortCrypto} → ${d.shortCrypto}, ${needsTranscode ? `converts audio from ${c.shortCodec} → ${d.shortCodec}` : 'passes G.711 straight through without converting'}, and sends the real E.164 number stamped with ${stir.label}.`
+      : `${c.name} calling ${d.name}: this call stays inside your own company (${c.shortTrans} → ${d.shortTrans}, ${needsTranscode ? `converting ${c.shortCodec} ↔ ${d.shortCodec}` : `passing ${c.shortCodec} straight through`}). Change Destination to Real mobile number (+62...) to inspect carrier trunks and STIR/SHAKEN signing.`;
 
     return {
       c,
@@ -228,11 +228,11 @@
       needsCryptoBridge,
       needsTransportBridge,
       rows: [
-        { layer: 'Signaling transport', hop1: c.transport, edge: edgeTransport, hop2: d.transport },
-        { layer: 'Media security', hop1: c.crypto, edge: edgeCrypto, hop2: d.crypto },
-        { layer: 'Codec and sample rate', hop1: c.codec, edge: edgeCodec, hop2: d.codec },
-        { layer: 'Identity and attestation', hop1: c.identity, edge: edgeIdentity, hop2: d.isPstn ? stir.result : `sip:${d.targetUri}@pbx.local` },
-        { layer: 'NAT / ICE and DTMF', hop1: c.natDtmf, edge: edgeIce, hop2: d.natDtmf }
+        { layer: 'Call setup transport', hop1: c.transport, edge: edgeTransport, hop2: d.transport },
+        { layer: 'Audio encryption', hop1: c.crypto, edge: edgeCrypto, hop2: d.crypto },
+        { layer: 'Voice format (codec)', hop1: c.codec, edge: edgeCodec, hop2: d.codec },
+        { layer: 'Caller ID and proof', hop1: c.identity, edge: edgeIdentity, hop2: d.isPstn ? stir.result : `sip:${d.targetUri}@pbx.local` },
+        { layer: 'Routers (ICE) and keypad', hop1: c.natDtmf, edge: edgeIce, hop2: d.natDtmf }
       ],
       sdpIn,
       sdpOut: sdpOutLines.join('\n'),
@@ -260,13 +260,13 @@
       </defs>
 
       <rect class="ve-bnd" x="14" y="14" width="224" height="320" rx="6" />
-      <text class="ve-bnd-t" x="26" y="34">1. Origin boundary</text>
+      <text class="ve-bnd-t" x="26" y="34">1. Caller side</text>
 
       <rect class="ve-bnd" x="262" y="14" width="436" height="320" rx="6" />
-      <text class="ve-bnd-t" x="276" y="34">2. Edge gateway + B2BUA PBX</text>
+      <text class="ve-bnd-t" x="276" y="34">2. Edge translator + company PBX</text>
 
       <rect class="ve-bnd" x="722" y="14" width="224" height="320" rx="6" />
-      <text class="ve-bnd-t" x="734" y="34">3. ${sim.d.isPstn ? 'ITSP trunk / PSTN' : 'Destination boundary'}</text>
+      <text class="ve-bnd-t" x="734" y="34">3. ${sim.d.isPstn ? 'Carrier link (SIP trunk)' : 'Destination side'}</text>
 
       <g class="ve-n is-key">
         <rect class="box" x="30" y="62" width="192" height="106" rx="6" />
@@ -278,17 +278,17 @@
 
       <g class="ve-n is-key">
         <rect class="box" x="286" y="54" width="388" height="92" rx="6" />
-        <text x="480" y="81" text-anchor="middle" font-size="13.5" font-weight="500">Kamailio edge + B2BUA signaling</text>
+        <text x="480" y="81" text-anchor="middle" font-size="13.5" font-weight="500">Kamailio edge + PBX call brain</text>
         <text x="480" y="102" text-anchor="middle" font-size="10.5" class="mono">${escapeHtml(sim.c.shortTrans)} &rarr; ${escapeHtml(sim.d.shortTrans)} · Leg A &rarr; Leg B</text>
-        <text x="480" y="123" text-anchor="middle" font-size="10.5" class="mono" fill="${stirColor}">${sim.d.isPstn ? escapeHtml(`STIR/SHAKEN PASSporT: ${sim.stir.label}`) : 'Internal AoR routing (no PSTN PASSporT)'}</text>
+        <text x="480" y="123" text-anchor="middle" font-size="10.5" class="mono" fill="${stirColor}">${sim.d.isPstn ? escapeHtml(`STIR/SHAKEN passport: ${sim.stir.label}`) : 'Internal call (no carrier passport)'}</text>
       </g>
 
       <g class="ve-n ${sim.needsTranscode ? 'is-key' : 'is-ok'}">
         <rect class="box" x="286" y="198" width="388" height="104" rx="6" />
-        <text x="480" y="226" text-anchor="middle" font-size="13.5" font-weight="500">RTPEngine media translator</text>
+        <text x="480" y="226" text-anchor="middle" font-size="13.5" font-weight="500">RTPEngine audio translator</text>
         <text x="480" y="247" text-anchor="middle" font-size="10.5" class="mono">${escapeHtml(sim.c.shortCrypto)} &rarr; ${escapeHtml(sim.d.shortCrypto)}</text>
-        <text x="480" y="268" text-anchor="middle" font-size="10.5" class="mono" fill="${transcodeColor}">${sim.needsTranscode ? escapeHtml(`DSP transcode: ${sim.c.shortCodec} <-> ${sim.d.shortCodec}`) : escapeHtml(`Kernel passthrough: ${sim.c.shortCodec}`)}</text>
-        <text x="480" y="288" text-anchor="middle" font-size="10" class="mono dim">RFC 4733 DTMF (PT 101) preserved</text>
+        <text x="480" y="268" text-anchor="middle" font-size="10.5" class="mono" fill="${transcodeColor}">${sim.needsTranscode ? escapeHtml(`Convert audio: ${sim.c.shortCodec} ↔ ${sim.d.shortCodec}`) : escapeHtml(`Fast passthrough: ${sim.c.shortCodec}`)}</text>
+        <text x="480" y="288" text-anchor="middle" font-size="10" class="mono dim">Keypad digits (RFC 4733) preserved</text>
       </g>
 
       <g class="ve-n ${sim.d.isPstn && sim.stir.grade === 'A' ? 'is-ok' : sim.d.isPstn && sim.stir.grade === 'C' ? 'is-risk' : ''}">
@@ -300,8 +300,8 @@
       </g>
 
       <rect x="738" y="206" width="192" height="84" rx="6" fill="var(--surface)" stroke="${stirColor}" stroke-width="1.5" />
-      <text x="834" y="232" text-anchor="middle" font-size="12" font-weight="500">${sim.d.isPstn ? 'Carrier STI-VS check' : 'Private domain'}</text>
-      <text x="834" y="253" text-anchor="middle" font-size="11" class="mono" fill="${stirColor}">${sim.d.isPstn ? escapeHtml(`Grade ${sim.stir.grade} · ${sim.stir.grade === 'A' ? 'Verified' : sim.stir.grade === 'B' ? 'Partial' : 'Spam risk'}`) : 'LAN trust zone'}</text>
+      <text x="834" y="232" text-anchor="middle" font-size="12" font-weight="500">${sim.d.isPstn ? 'Carrier caller ID check' : 'Private office'}</text>
+      <text x="834" y="253" text-anchor="middle" font-size="11" class="mono" fill="${stirColor}">${sim.d.isPstn ? escapeHtml(`Grade ${sim.stir.grade} · ${sim.stir.grade === 'A' ? 'Verified' : sim.stir.grade === 'B' ? 'Partial' : 'Spam risk'}`) : 'Trusted office network'}</text>
       <text x="834" y="274" text-anchor="middle" font-size="10" class="mono dim">${sim.d.isPstn ? '+6281255500199' : escapeHtml(sim.d.targetUri)}</text>
 
       <path class="ve-e is-sig is-info" d="M 222 96 L 282 96" style="color:var(--info)" marker-end="url(#l6-ah)" />
@@ -311,13 +311,13 @@
       <text x="704" y="86" text-anchor="middle" font-size="10" class="mono">${escapeHtml(sim.d.shortTrans)}</text>
 
       <path class="ve-e is-sig" d="M 480 146 L 480 194" style="color:var(--border-bright)" marker-end="url(#l6-ah)" />
-      <text x="536" y="175" font-size="10" class="mono dim">ng control / SDP</text>
+      <text x="490" y="175" font-size="10" class="mono dim">Controls ports + SDP</text>
 
       <path class="ve-e is-ok" d="M 126 168 L 126 250 L 282 250" style="color:var(--ok)" marker-end="url(#l6-ah)" />
       <text x="196" y="241" text-anchor="middle" font-size="10" class="mono">${escapeHtml(sim.c.shortCrypto)}</text>
 
-      <path class="ve-e is-ok" d="M 674 250 L 706 250 L 706 142 L 734 142" style="color:var(--ok)" marker-end="url(#l6-ah)" />
-      <text x="702" y="266" text-anchor="middle" font-size="10" class="mono">${escapeHtml(sim.d.shortCrypto)}</text>
+      <path class="ve-e is-ok" d="M 674 250 L 710 250 L 710 192 L 834 192 L 834 172" style="color:var(--ok)" marker-end="url(#l6-ah)" />
+      <text x="774" y="184" text-anchor="middle" font-size="10" class="mono">${escapeHtml(sim.d.shortCrypto)}</text>
     `;
   };
 
@@ -332,31 +332,31 @@
       if (cls) el.className = cls;
     };
 
-    setText('lab06-kpi-sig', `${sim.c.shortTrans} -> ${sim.d.shortTrans}`, 'kpi-val');
-    setText('lab06-kpi-sig-sub', sim.needsTransportBridge ? 'Edge transport bridge' : 'Native match');
+    setText('lab06-kpi-sig', `${sim.c.shortTrans} → ${sim.d.shortTrans}`, 'kpi-val');
+    setText('lab06-kpi-sig-sub', sim.needsTransportBridge ? 'Edge translates protocol' : 'Same transport');
     setText(
       'lab06-kpi-sec',
-      `${sim.c.shortCrypto} -> ${sim.d.shortCrypto}`,
+      `${sim.c.shortCrypto} → ${sim.d.shortCrypto}`,
       `kpi-val ${sim.needsCryptoBridge ? 'is-accent' : 'is-ok'}`
     );
-    setText('lab06-kpi-sec-sub', sim.needsCryptoBridge ? 'RTPEngine crypto bridge' : 'Same crypto profile');
+    setText('lab06-kpi-sec-sub', sim.needsCryptoBridge ? 'RTPEngine bridges keys' : 'Matching encryption');
     setText(
       'lab06-kpi-codec',
       sim.needsTranscode ? 'Transcode' : 'Passthrough',
       `kpi-val ${sim.needsTranscode ? 'is-warn' : 'is-ok'}`
     );
-    setText('lab06-kpi-codec-sub', `${sim.c.shortCodec} <-> ${sim.d.shortCodec}`);
+    setText('lab06-kpi-codec-sub', `${sim.c.shortCodec} ↔ ${sim.d.shortCodec}`);
 
     if (sim.d.isPstn) {
       setText(
         'lab06-kpi-stir',
-        `STIR ${sim.stir.grade}`,
+        `Grade ${sim.stir.grade}`,
         `kpi-val ${sim.stir.grade === 'A' ? 'is-ok' : sim.stir.grade === 'B' ? 'is-warn' : 'is-risk'}`
       );
       setText('lab06-kpi-stir-sub', sim.stir.label);
     } else {
       setText('lab06-kpi-stir', 'Internal', 'kpi-val');
-      setText('lab06-kpi-stir-sub', 'LAN AoR (no STIR)');
+      setText('lab06-kpi-stir-sub', 'Office call (no STIR)');
     }
 
     const tbody = document.getElementById('lab06-table-body');
@@ -402,7 +402,7 @@
         badge.textContent = 'Lab verified';
       } else {
         badge.dataset.st = 'info';
-        badge.textContent = 'Challenge: WebRTC browser -> PSTN mobile (+62...) with STIR A';
+        badge.textContent = 'Challenge: WebRTC browser → real mobile (+62...) with Grade A caller ID';
       }
     }
   };

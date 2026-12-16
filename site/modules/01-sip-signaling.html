@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Module 01 · SIP signaling — Telephony to SIP PBX</title>
-  <meta name="description" content="RFC 3261 REGISTER Digest auth, INVITE/ACK/BYE ladder, transaction vs dialog identity, Via vs Record-Route vs Contact, and why missing 2xx ACK drops calls at 32 seconds." />
+  <title>Module 01 · How two phones find each other and ring — Telephony to SIP PBX</title>
+  <meta name="description" content="How SIP logs phones in, rings a friend, routes replies and mid-call messages using Via, Contact, and Record-Route, and why one wrong address drops calls at 32 seconds." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500&display=swap" rel="stylesheet" />
@@ -34,9 +34,9 @@
   <nav class="ve-toc" aria-label="Module 01 sections">
     <div class="ve-toc-inner">
       <div class="ve-toc-links">
-        <a href="#answer">32-second drop</a>
-        <a href="#ladder">SIP ladder</a>
-        <a href="#headers">Routing headers</a>
+        <a href="#answer">Big picture</a>
+        <a href="#ladder">Call walkthrough</a>
+        <a href="#headers">Three routing headers</a>
         <a href="#lab">Lab 01</a>
         <a href="#checks">Checks</a>
       </div>
@@ -46,38 +46,47 @@
 
   <main class="page-shell">
     <header id="answer">
-      <div class="eyebrow">Module 01 · SIP signaling · RFC 3261, RFC 7616</div>
-      <h1>Why a wrong <span class="num">Contact</span> IP drops calls at <span class="num">32 seconds</span></h1>
+      <div class="eyebrow">Part 1 · Module 01</div>
+      <h1>How two phones find each other and <span class="num">ring</span></h1>
       <p class="lead">
-        SIP sets up calls and never carries audio. Replies return via <code>Via</code>, while <code>2xx ACK</code> routes to <code>Contact</code> or <code>Route</code> — break that path and Timer&nbsp;H hangs up at 32&nbsp;s.
+        Internet calling splits every call into two jobs: setting up the call (SIP) and carrying your actual voice (RTP). Here is how a phone logs in, rings a friend, and why one wrong return address makes a working call hang up after 32 seconds.
       </p>
       <div class="meta-line">
-        <span>RFC 3261 (§8, §10, §12, §16, §17) · RFC 7616 Digest auth</span>
+        <span>Standards: RFC 3261 (SIP) · RFC 7616 (Digest login)</span>
         <span>Python labs: <code>make lab-01</code> &middot; <code>make lab-02</code></span>
       </div>
     </header>
 
     <section id="ladder" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">01 · Call ladder</span>
-        <h2>Step through REGISTER Digest auth and an INVITE dialog</h2>
+        <span class="sec-label">01 · Call walkthrough</span>
+        <h2>Follow a call from phone login to hangup in ten plain text messages</h2>
       </div>
 
       <div class="prose">
         <p>
-          Step through all ten messages. Hover <span class="term" data-ref="via">Via</span>, <span class="term" data-ref="record-route">Record-Route / Route</span>, <span class="term" data-ref="contact">Contact</span>, <span class="term" data-ref="dialog">Call-ID + tags</span>, or <span class="term" data-ref="transaction">branch + CSeq</span> in the packet pane to highlight matching arrows.
+          If you have ever read an HTTP web request, you already recognize <strong>SIP</strong> (Session Initiation Protocol). It is a small set of readable text messages — commands like <code>REGISTER</code>, <code>INVITE</code>, and <code>BYE</code> paired with replies like <code>200 OK</code> or <code>401 Unauthorized</code>. SIP only manages the call; your spoken audio travels separately over <strong>RTP</strong> (Module 02).
+        </p>
+        <p>
+          Every call happens in two phases. First, your phone <strong>checks in</strong> with the phonebook server (<strong>Registrar</strong>, using <code>REGISTER</code>) so the office knows which IP address currently reaches <code>alice@pbx.local</code>, proving its identity with a one-time challenge hash (<strong>Digest auth</strong>) so passwords never cross the wire. Second, Alice dials Bob by sending an <code>INVITE</code> through the switchboard (<strong>SIP proxy</strong>).
+        </p>
+        <p>
+          Hover any header group — <span class="term" data-ref="via">reply trail (<code>Via</code>)</span>, <span class="term" data-ref="record-route">stay-in-loop (<code>Record-Route</code> / <code>Route</code>)</span>, <span class="term" data-ref="contact">direct door number (<code>Contact</code>)</span>, <span class="term" data-ref="dialog">call ID (<code>Call-ID</code> + tags)</span>, or <span class="term" data-ref="transaction">request ID (<code>branch</code> + <code>CSeq</code>)</span> — or any line in the raw packet below to see which arrows depend on it.
         </p>
       </div>
 
-      <figure class="ve-figure ve-steps" id="m1-ladder-steps" data-start="first" data-interval="2600" aria-label="Interactive 10-step SIP registration and INVITE call ladder with live raw SIP packet trace">
+      <figure class="ve-figure ve-steps" id="m1-ladder-steps" data-start="first" data-interval="2600" aria-label="Interactive 10-step walkthrough of phone login, ringing, voice connection, and hangup with live raw SIP packet view">
         <div class="ve-frame">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">SIP registration and INVITE triangle (Alice UAC &harr; Proxy &harr; Bob UAS)</span>
-            <span class="ve-frame-meta">Hover headers below · dashed = SIP · solid = RTP</span>
+            <span class="ve-frame-title">Full call walkthrough: phone login, ringing, voice, and hangup</span>
+            <span class="ve-frame-meta">Hover packet lines below · dashed = call setup (SIP) · solid = live voice (RTP)</span>
           </div>
+          <p style="margin:0;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--surface);font-size:var(--t-small);line-height:1.5;color:var(--text-dim);">
+            <strong>Try this:</strong> Step through Steps 1 to 10 and watch the raw text message update underneath. Watch Steps 8 and 9 closely — Bob's <code>200 OK</code> returns along the <code>Via</code> breadcrumbs, while Alice's <code>ACK</code> switches to <code>Route</code> and Bob's <code>Contact</code> address.
+          </p>
 
           <div class="ve-stage">
-            <svg viewBox="0 0 960 548" role="img" aria-label="SIP call ladder showing REGISTER, 401 Unauthorized, authenticated REGISTER, 200 OK, INVITE, 100 Trying, 180 Ringing, 200 OK, end-to-end ACK, RTP media flow, and BYE/200 OK teardown">
+            <svg viewBox="0 0 960 574" role="img" aria-label="Ten-step call ladder showing Alice logging in with REGISTER and 401 Digest challenge, then calling Bob via SIP proxy with INVITE, 100 Trying, 180 Ringing, 200 OK, separate ACK, direct RTP voice, and BYE hangup through the proxy">
               <defs>
                 <marker id="m1-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                   <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
@@ -85,93 +94,97 @@
               </defs>
 
               <rect class="ve-bnd" x="14" y="84" width="932" height="148" rx="6" />
-              <text class="ve-bnd-t" x="26" y="101">Phase 1 · Registration and Digest challenge (AoR &rarr; Contact)</text>
+              <text class="ve-bnd-t" x="26" y="101">Phase 1 · Phone login (registering Alice's current IP address in the phonebook)</text>
 
-              <rect class="ve-bnd" x="14" y="244" width="932" height="292" rx="6" />
-              <text class="ve-bnd-t" x="26" y="261">Phase 2 · INVITE dialog, separate 2xx ACK, and teardown</text>
+              <rect class="ve-bnd" x="14" y="244" width="932" height="318" rx="6" />
+              <text class="ve-bnd-t" x="26" y="261">Phase 2 · Dialing Bob, confirming answer (ACK), talking, and hanging up</text>
 
               <g class="ve-n" data-s="0">
-                <rect class="box" x="48" y="18" width="164" height="52" rx="6" />
-                <text x="130" y="40" text-anchor="middle" font-size="13.5" font-weight="500">Alice (UAC)</text>
+                <rect class="box" x="40" y="18" width="180" height="52" rx="6" />
+                <text x="130" y="40" text-anchor="middle" font-size="13.5" font-weight="500">Alice's phone (caller)</text>
                 <text x="130" y="57" text-anchor="middle" font-size="10.5" class="mono dim">198.51.100.12:5060</text>
               </g>
               <g class="ve-n is-key" data-s="0" data-ref="record-route">
-                <rect class="box" x="388" y="18" width="184" height="52" rx="6" />
-                <text x="480" y="40" text-anchor="middle" font-size="13.5" font-weight="500">SIP proxy / registrar</text>
-                <text x="480" y="57" text-anchor="middle" font-size="10.5" class="mono dim">proxy.pbx.local:5060</text>
+                <rect class="box" x="376" y="18" width="208" height="52" rx="6" />
+                <text x="480" y="40" text-anchor="middle" font-size="13.5" font-weight="500">Switchboard (SIP proxy)</text>
+                <text x="480" y="57" text-anchor="middle" font-size="10.5" class="mono dim">proxy.pbx.local:5060 · Registrar</text>
               </g>
               <g class="ve-n" data-s="0" data-ref="contact">
-                <rect class="box" x="748" y="18" width="164" height="52" rx="6" />
-                <text x="830" y="40" text-anchor="middle" font-size="13.5" font-weight="500">Bob (UAS)</text>
+                <rect class="box" x="740" y="18" width="180" height="52" rx="6" />
+                <text x="830" y="40" text-anchor="middle" font-size="13.5" font-weight="500">Bob's phone (callee)</text>
                 <text x="830" y="57" text-anchor="middle" font-size="10.5" class="mono dim">203.0.113.44:5060</text>
               </g>
 
               <g data-s="0">
-                <line x1="130" y1="70" x2="130" y2="528" stroke="var(--border-bright)" stroke-dasharray="4 4" stroke-width="1.2" />
-                <line x1="480" y1="70" x2="480" y2="528" stroke="var(--border-bright)" stroke-dasharray="4 4" stroke-width="1.2" />
-                <line x1="830" y1="70" x2="830" y2="528" stroke="var(--border-bright)" stroke-dasharray="4 4" stroke-width="1.2" />
+                <line x1="130" y1="70" x2="130" y2="558" stroke="var(--border-bright)" stroke-dasharray="4 4" stroke-width="1.2" />
+                <line x1="480" y1="70" x2="480" y2="558" stroke="var(--border-bright)" stroke-dasharray="4 4" stroke-width="1.2" />
+                <line x1="830" y1="70" x2="830" y2="558" stroke="var(--border-bright)" stroke-dasharray="4 4" stroke-width="1.2" />
               </g>
 
               <g data-s="1" data-ref="via contact transaction">
                 <path class="ve-e is-sig is-info" d="M 130 124 L 474 124" style="color:var(--info)" marker-end="url(#m1-ah)" />
-                <text x="305" y="117" text-anchor="middle" font-size="11.5" class="mono">1. REGISTER sip:pbx.local (no auth)</text>
+                <text x="305" y="117" text-anchor="middle" font-size="11.5" class="mono">1. REGISTER (check in, no password yet)</text>
               </g>
 
               <g data-s="2" data-ref="via transaction">
                 <path class="ve-e is-sig is-risk" d="M 480 156 L 136 156" style="color:var(--risk)" marker-end="url(#m1-ah)" />
-                <text x="305" y="149" text-anchor="middle" font-size="11.5" class="mono">2. 401 Unauthorized (Digest nonce + realm)</text>
+                <text x="305" y="149" text-anchor="middle" font-size="11.5" class="mono">2. 401 Unauthorized (one-time Digest challenge)</text>
               </g>
 
               <g data-s="3" data-ref="via contact transaction">
                 <path class="ve-e is-sig is-info" d="M 130 188 L 474 188" style="color:var(--info)" marker-end="url(#m1-ah)" />
-                <text x="305" y="181" text-anchor="middle" font-size="11.5" class="mono">3. REGISTER + Digest response (SHA-256/MD5)</text>
+                <text x="305" y="181" text-anchor="middle" font-size="11.5" class="mono">3. REGISTER + hashed proof (SHA-256 Digest)</text>
               </g>
 
               <g data-s="4" data-ref="via contact">
                 <path class="ve-e is-sig is-ok" d="M 480 220 L 136 220" style="color:var(--ok)" marker-end="url(#m1-ah)" />
-                <text x="305" y="213" text-anchor="middle" font-size="11.5" class="mono">4. 200 OK (AoR &rarr; Contact bound, Expires: 3600)</text>
+                <text x="305" y="213" text-anchor="middle" font-size="11.5" class="mono">4. 200 OK (saved in phonebook · Expires: 3600)</text>
               </g>
 
               <g data-s="5" data-ref="via record-route dialog transaction contact">
                 <path class="ve-e is-sig is-hot" d="M 130 286 L 474 286" style="color:var(--accent)" marker-end="url(#m1-ah)" />
-                <text x="305" y="279" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">5a. INVITE + SDP (branch=z9hG4bK-1)</text>
+                <text x="305" y="279" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">5a. INVITE Bob (+ audio menu)</text>
                 <path class="ve-e is-sig is-hot" d="M 480 296 L 824 296" style="color:var(--accent)" marker-end="url(#m1-ah)" />
-                <text x="655" y="288" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">5b. INVITE (+ proxy Via and Record-Route)</text>
+                <text x="655" y="288" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">5b. INVITE (+ proxy Via &amp; Record-Route)</text>
               </g>
 
               <g data-s="6" data-ref="via transaction">
                 <path class="ve-e is-sig" d="M 480 328 L 136 328" style="color:var(--border-bright)" marker-end="url(#m1-ah)" />
-                <text x="305" y="321" text-anchor="middle" font-size="11" class="mono dim">6. 100 Trying (hop-by-hop · stops Timer A)</text>
+                <text x="305" y="321" text-anchor="middle" font-size="11" class="mono dim">6. 100 Trying (got it · stops retries)</text>
               </g>
 
               <g data-s="7" data-ref="via dialog transaction">
                 <path class="ve-e is-sig is-info" d="M 830 362 L 486 362" style="color:var(--info)" marker-end="url(#m1-ah)" />
-                <text x="655" y="355" text-anchor="middle" font-size="11.5" class="mono">7a. 180 Ringing (+ To;tag=b71f)</text>
+                <text x="655" y="355" text-anchor="middle" font-size="11.5" class="mono">7a. 180 Ringing (+ Bob's call tag)</text>
                 <path class="ve-e is-sig is-info" d="M 480 370 L 136 370" style="color:var(--info)" marker-end="url(#m1-ah)" />
-                <text x="305" y="363" text-anchor="middle" font-size="11.5" class="mono">7b. 180 Ringing (early dialog created)</text>
+                <text x="305" y="363" text-anchor="middle" font-size="11.5" class="mono">7b. 180 Ringing (early call created)</text>
               </g>
 
               <g data-s="8" data-ref="via contact record-route dialog">
                 <path class="ve-e is-sig is-ok" d="M 830 404 L 486 404" style="color:var(--ok)" marker-end="url(#m1-ah)" />
-                <text x="655" y="397" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">8a. 200 OK + SDP (Bob Contact + Via pop)</text>
+                <text x="655" y="397" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">8a. 200 OK (+ Bob's Contact door number)</text>
                 <path class="ve-e is-sig is-ok" d="M 480 412 L 136 412" style="color:var(--ok)" marker-end="url(#m1-ah)" />
-                <text x="305" y="405" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">8b. 200 OK (returns along Via stack)</text>
+                <text x="305" y="405" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">8b. 200 OK (follows Via breadcrumbs back)</text>
               </g>
 
               <g data-s="9" data-ref="ack contact record-route transaction dialog">
                 <path class="ve-e is-sig is-hot" d="M 130 446 L 474 446" style="color:var(--accent)" marker-end="url(#m1-ah)" />
-                <text x="305" y="439" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">9a. ACK sip:bob@203.0.113.44 (new branch + Route)</text>
+                <text x="305" y="439" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">9a. ACK to Bob's Contact (via Route)</text>
                 <path class="ve-e is-sig is-hot" d="M 480 454 L 824 454" style="color:var(--accent)" marker-end="url(#m1-ah)" />
-                <text x="655" y="447" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">9b. ACK forwarded to Bob Contact</text>
+                <text x="655" y="447" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">9b. ACK forwarded to Bob's Contact</text>
                 <path class="ve-e is-ok" data-flow="ve-dot-rtp" data-every="520" d="M 136 478 L 824 478" style="color:var(--ok)" marker-end="url(#m1-ah)" marker-start="url(#m1-ah)" />
-                <text x="480" y="472" text-anchor="middle" font-size="10.5" class="mono" fill="var(--ok)">Direct RTP media plane (bypasses SIP proxy)</text>
+                <text x="480" y="472" text-anchor="middle" font-size="10.5" class="mono" fill="var(--ok)">Direct live voice packets (RTP bypasses the switchboard)</text>
               </g>
 
               <g data-s="10" data-ref="dialog record-route contact transaction">
-                <path class="ve-e is-sig is-risk" d="M 130 506 L 824 506" style="color:var(--risk)" marker-end="url(#m1-ah)" />
-                <text x="480" y="500" text-anchor="middle" font-size="11" class="mono">10a. BYE via Route &rarr; Contact (same Call-ID + tags, CSeq: 2 BYE)</text>
-                <path class="ve-e is-sig" d="M 830 526 L 136 526" style="color:var(--border-bright)" marker-end="url(#m1-ah)" />
-                <text x="480" y="521" text-anchor="middle" font-size="10.5" class="mono dim">10b. 200 OK (dialog terminated)</text>
+                <path class="ve-e is-sig is-risk" d="M 130 508 L 474 508" style="color:var(--risk)" marker-end="url(#m1-ah)" />
+                <text x="305" y="501" text-anchor="middle" font-size="11" class="mono">10a. BYE via Route (CSeq: 2 BYE)</text>
+                <path class="ve-e is-sig is-risk" d="M 480 516 L 824 516" style="color:var(--risk)" marker-end="url(#m1-ah)" />
+                <text x="655" y="509" text-anchor="middle" font-size="11" class="mono">10b. BYE forwarded to Bob's Contact</text>
+                <path class="ve-e is-sig" d="M 830 542 L 486 542" style="color:var(--border-bright)" marker-end="url(#m1-ah)" />
+                <text x="655" y="535" text-anchor="middle" font-size="10.5" class="mono dim">10c. 200 OK (call closed)</text>
+                <path class="ve-e is-sig" d="M 480 550 L 136 550" style="color:var(--border-bright)" marker-end="url(#m1-ah)" />
+                <text x="305" y="543" text-anchor="middle" font-size="10.5" class="mono dim">10d. 200 OK (via Via breadcrumbs)</text>
               </g>
 
               <g class="ve-dots"></g>
@@ -180,8 +193,8 @@
 
           <div class="lab-panel" style="border-top: 1px solid var(--border);">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
-              <span class="sec-label" id="m1-wire-label">Raw wire packet · Step 1 of 10</span>
-              <span class="ve-frame-meta">Hover any header line to highlight ladder arrows</span>
+              <span class="sec-label" id="m1-wire-label">Raw SIP message · Step 1 of 10</span>
+              <span class="ve-frame-meta">Hover any header line to highlight matching arrows above</span>
             </div>
 
             <div id="m1-wire-deck">
@@ -219,7 +232,7 @@ Authorization: Digest username="alice", realm="pbx.local", nonce="9f8e7d6c5b", u
 <span class="hdr-line" data-ref="transaction">CSeq: 2 REGISTER</span>
 <span class="hdr-line" data-ref="contact">Contact: &lt;sip:alice@198.51.100.12:5060&gt;;expires=3600</span></code></pre>
 
-              <pre data-wire-step="4" hidden><code><span class="hdr-line" data-ref="transaction">INVITE sip:bob@203.0.113.44:5060 SIP/2.0   # Proxy forwards to Bob</span>
+              <pre data-wire-step="4" hidden><code><span class="hdr-line" data-ref="transaction">INVITE sip:bob@203.0.113.44:5060 SIP/2.0   # Switchboard forwards to Bob</span>
 <span class="hdr-line" data-ref="via transaction">Via: SIP/2.0/UDP proxy.pbx.local:5060;branch=z9hG4bK-prx-99</span>
 <span class="hdr-line" data-ref="via transaction">Via: SIP/2.0/UDP 198.51.100.12:5060;branch=z9hG4bK-inv-1</span>
 <span class="hdr-line" data-ref="record-route">Record-Route: &lt;sip:proxy.pbx.local;lr&gt;</span>
@@ -230,14 +243,14 @@ Authorization: Digest username="alice", realm="pbx.local", nonce="9f8e7d6c5b", u
 <span class="hdr-line" data-ref="contact">Contact: &lt;sip:alice@198.51.100.12:5060&gt;</span>
 Content-Type: application/sdp</code></pre>
 
-              <pre data-wire-step="5" hidden><code>SIP/2.0 100 Trying   # Hop-by-hop from proxy to Alice (stops Timer A)
+              <pre data-wire-step="5" hidden><code>SIP/2.0 100 Trying   # Hop-by-hop receipt from switchboard (stops Timer A)
 <span class="hdr-line" data-ref="via transaction">Via: SIP/2.0/UDP 198.51.100.12:5060;branch=z9hG4bK-inv-1</span>
 <span class="hdr-line" data-ref="dialog">From: "Alice" &lt;sip:alice@pbx.local&gt;;tag=a12f</span>
 <span class="hdr-line" data-ref="dialog">To: "Bob" &lt;sip:bob@pbx.local&gt;</span>
 <span class="hdr-line" data-ref="dialog">Call-ID: call-55201@198.51.100.12</span>
 <span class="hdr-line" data-ref="transaction">CSeq: 1 INVITE</span></code></pre>
 
-              <pre data-wire-step="6" hidden><code>SIP/2.0 180 Ringing   # Bob adds To;tag=b71f -> early dialog
+              <pre data-wire-step="6" hidden><code>SIP/2.0 180 Ringing   # Bob adds To;tag=b71f -> creates early call dialog
 <span class="hdr-line" data-ref="via transaction">Via: SIP/2.0/UDP proxy.pbx.local:5060;branch=z9hG4bK-prx-99</span>
 <span class="hdr-line" data-ref="via transaction">Via: SIP/2.0/UDP 198.51.100.12:5060;branch=z9hG4bK-inv-1</span>
 <span class="hdr-line" data-ref="record-route">Record-Route: &lt;sip:proxy.pbx.local;lr&gt;</span>
@@ -246,7 +259,7 @@ Content-Type: application/sdp</code></pre>
 <span class="hdr-line" data-ref="dialog">Call-ID: call-55201@198.51.100.12</span>
 <span class="hdr-line" data-ref="transaction">CSeq: 1 INVITE</span></code></pre>
 
-              <pre data-wire-step="7" hidden><code>SIP/2.0 200 OK   # Returns along Via stack; carries Bob Contact
+              <pre data-wire-step="7" hidden><code>SIP/2.0 200 OK   # Returns along Via breadcrumbs; carries Bob's Contact
 <span class="hdr-line" data-ref="via transaction">Via: SIP/2.0/UDP 198.51.100.12:5060;branch=z9hG4bK-inv-1</span>
 <span class="hdr-line" data-ref="record-route">Record-Route: &lt;sip:proxy.pbx.local;lr&gt;</span>
 <span class="hdr-line" data-ref="dialog">From: "Alice" &lt;sip:alice@pbx.local&gt;;tag=a12f</span>
@@ -256,7 +269,7 @@ Content-Type: application/sdp</code></pre>
 <span class="hdr-line" data-ref="contact">Contact: &lt;sip:bob@203.0.113.44:5060&gt;</span>
 Content-Type: application/sdp</code></pre>
 
-              <pre data-wire-step="8" hidden><code><span class="hdr-line" data-ref="ack contact">ACK sip:bob@203.0.113.44:5060 SIP/2.0   # Targets Bob Contact</span>
+              <pre data-wire-step="8" hidden><code><span class="hdr-line" data-ref="ack contact">ACK sip:bob@203.0.113.44:5060 SIP/2.0   # Addressed to Bob's Contact</span>
 <span class="hdr-line" data-ref="via transaction ack">Via: SIP/2.0/UDP 198.51.100.12:5060;branch=z9hG4bK-ack-2</span>
 <span class="hdr-line" data-ref="record-route ack">Route: &lt;sip:proxy.pbx.local;lr&gt;</span>
 <span class="hdr-line" data-ref="dialog">From: "Alice" &lt;sip:alice@pbx.local&gt;;tag=a12f</span>
@@ -264,7 +277,7 @@ Content-Type: application/sdp</code></pre>
 <span class="hdr-line" data-ref="dialog">Call-ID: call-55201@198.51.100.12</span>
 <span class="hdr-line" data-ref="transaction ack">CSeq: 1 ACK</span></code></pre>
 
-              <pre data-wire-step="9" hidden><code><span class="hdr-line" data-ref="contact dialog">BYE sip:bob@203.0.113.44:5060 SIP/2.0   # Same dialog, new CSeq</span>
+              <pre data-wire-step="9" hidden><code><span class="hdr-line" data-ref="contact dialog">BYE sip:bob@203.0.113.44:5060 SIP/2.0   # Same call dialog, CSeq ticks to 2</span>
 <span class="hdr-line" data-ref="via transaction">Via: SIP/2.0/UDP 198.51.100.12:5060;branch=z9hG4bK-bye-3</span>
 <span class="hdr-line" data-ref="record-route">Route: &lt;sip:proxy.pbx.local;lr&gt;</span>
 <span class="hdr-line" data-ref="dialog">From: "Alice" &lt;sip:alice@pbx.local&gt;;tag=a12f</span>
@@ -276,16 +289,16 @@ Content-Type: application/sdp</code></pre>
 
           <div class="ve-player">
             <ol class="ve-cap">
-              <li><strong>Step 1 · REGISTER</strong> Alice binds <code>sip:alice@pbx.local</code> (AoR) to her current IP:port.</li>
-              <li><strong>Step 2 · 401 challenge</strong> Registrar sends a one-time Digest <code>nonce</code> so the password never crosses the wire.</li>
-              <li><strong>Step 3 · Auth REGISTER</strong> Alice replies with a Digest hash, fresh <code>Via branch</code>, and <code>CSeq: 2</code>.</li>
-              <li><strong>Step 4 · 200 OK</strong> Registrar stores <code>AoR &rarr; Contact</code> with <code>Expires: 3600</code>.</li>
-              <li><strong>Step 5 · INVITE</strong> Proxy resolves Bob's Contact, pushes <code>Via</code> (replies), and adds <code>Record-Route: ;lr</code> (mid-dialog).</li>
-              <li><strong>Step 6 · 100 Trying</strong> Hop-by-hop reply moves Alice from <strong>Calling</strong> to <strong>Proceeding</strong> and stops Timer&nbsp;A.</li>
-              <li><strong>Step 7 · 180 Ringing</strong> Bob adds <code>To;tag=b71f</code>, creating an early dialog with <code>Call-ID</code> and <code>From;tag</code>.</li>
-              <li><strong>Step 8 · 200 OK</strong> Answer returns down the <code>Via</code> stack with Bob's <code>Contact</code> and <code>Record-Route</code> set.</li>
-              <li><strong>Step 9 · 2xx ACK + RTP</strong> Alice sends a new <code>ACK</code> transaction (new <code>branch</code>) to Bob's <code>Contact</code> via <code>Route</code>; RTP flows directly.</li>
-              <li><strong>Step 10 · BYE / 200 OK</strong> Alice sends <code>CSeq: 2 BYE</code> in the same dialog, closing the call.</li>
+              <li><strong>Step 1 · Check in (REGISTER)</strong> Alice's phone tells the phonebook server (Registrar) that her public username <code>sip:alice@pbx.local</code> (her Address of Record, <code>AoR</code>) currently lives at <code>198.51.100.12:5060</code>.</li>
+              <li><strong>Step 2 · Login challenge (401 Unauthorized)</strong> Instead of accepting a raw password, the server sends back a random one-time challenge token (Digest <code>nonce</code>).</li>
+              <li><strong>Step 3 · Prove password (REGISTER + Digest)</strong> Alice hashes her password with the challenge token, stamps a fresh <code>Via branch</code>, bumps <code>CSeq</code> to <code>2</code>, and retries.</li>
+              <li><strong>Step 4 · Logged in (200 OK)</strong> The server verifies the hash and stores <code>alice@pbx.local &rarr; 198.51.100.12:5060</code> for one hour (<code>Expires: 3600</code>).</li>
+              <li><strong>Step 5 · Dial Bob (INVITE)</strong> Alice dials <code>bob@pbx.local</code>. The switchboard looks up Bob's IP, pushes its own <code>Via</code> breadcrumb on top, and adds <code>Record-Route: &lt;sip:proxy.pbx.local;lr&gt;</code> so it stays in the loop later (<code>;lr</code> means loose routing — pass through the proxy without overwriting Bob's final address).</li>
+              <li><strong>Step 6 · Receipt (100 Trying)</strong> The switchboard immediately tells Alice "I got your invite, I will handle it from here." This stops Alice's phone from resending <code>INVITE</code> over UDP (stopping <strong>Timer A</strong>).</li>
+              <li><strong>Step 7 · Phone rings (180 Ringing)</strong> Bob's phone rings and stamps its own <code>To;tag=b71f</code> onto the reply. Combined with <code>Call-ID</code> and Alice's <code>From;tag</code>, this creates the call session (early dialog).</li>
+              <li><strong>Step 8 · Bob picks up (200 OK)</strong> Bob's answer retraces the <code>Via</code> breadcrumbs back to Alice, carrying Bob's direct <code>Contact</code> address and the proxy's <code>Record-Route</code>.</li>
+              <li><strong>Step 9 · Confirm answer (ACK) + talk</strong> Alice sends a brand-new <code>ACK</code> request (fresh <code>branch</code>) addressed to Bob's <code>Contact</code> via <code>Route</code>. Voice packets (RTP) now fly straight between Alice and Bob.</li>
+              <li><strong>Step 10 · Hang up (BYE / 200 OK)</strong> When Alice hangs up, she sends <code>CSeq: 2 BYE</code> with the same <code>Call-ID</code> and tags; Bob replies <code>200 OK</code> and the call ends.</li>
             </ol>
             <div class="ve-controls">
               <button class="btn" type="button" data-go="-1">&larr; Prev</button>
@@ -299,7 +312,7 @@ Content-Type: application/sdp</code></pre>
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            <span class="term" data-ref="via">200 OK returns via Via</span>, while <span class="term" data-ref="ack">2xx ACK</span> routes via <span class="term" data-ref="record-route">Route</span> to Bob's <span class="term" data-ref="contact">Contact</span>
+            <span class="term" data-ref="via">Replies (<code>200 OK</code>) retrace <code>Via</code> breadcrumbs</span>, while Alice's <span class="term" data-ref="ack">answer confirmation (<code>ACK</code> to a <code>2xx</code>, 200-series success reply)</span> follows <span class="term" data-ref="record-route"><code>Route</code></span> to Bob's <span class="term" data-ref="contact"><code>Contact</code> address</span>
           </span>
         </figcaption>
       </figure>
@@ -307,23 +320,40 @@ Content-Type: application/sdp</code></pre>
 
     <section id="headers" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">02 · Routing and identity</span>
-        <h2>Via routes replies; Record-Route keeps proxies in path; Contact names the endpoint</h2>
+        <span class="sec-label">02 · Three routing headers</span>
+        <h2>Breadcrumbs, door numbers, and staying in the loop: why calls drop at 32 seconds</h2>
       </div>
 
       <div class="reading-grid">
         <div class="prose">
           <p>
-            <span class="term" data-ref="via">Via</span> tracks hops so replies retrace the request path. <span class="term" data-ref="record-route">Record-Route</span> keeps a proxy on mid-dialog requests (<code>ACK</code>, <code>re-INVITE</code>, <code>BYE</code>). <span class="term" data-ref="contact">Contact</span> names the endpoint URI.
+            One of the most famous bugs in internet telephony goes like this: Alice calls Bob, Bob picks up, both people hear each other loud and clear — and then at <strong>exactly 32.0 seconds</strong>, the call hangs up by itself.
           </p>
           <p>
-            RFC 3261 keys a <span class="term" data-ref="transaction">transaction</span> (one request + replies) by top <code>Via;branch=z9hG4bK...</code> and <code>CSeq</code> method, and a call-long <span class="term" data-ref="dialog">dialog</span> by <code>(Call-ID, From tag, To tag)</code>.
+            The culprit is how SIP separates three routing jobs into three completely different headers:
+          </p>
+          <ul>
+            <li><strong>Breadcrumb trail for replies (<span class="term" data-ref="via"><code>Via</code></span>):</strong> Every hop stamps its address onto the top of the <code>Via</code> list as a request travels forward. Replies (<code>100 Trying</code>, <code>180 Ringing</code>, <code>200 OK</code>) simply pop those breadcrumbs off in reverse order to find the caller.</li>
+            <li><strong>Your direct door number (<span class="term" data-ref="contact"><code>Contact</code></span>):</strong> Inside <code>200 OK</code>, Bob writes the direct IP address where Alice should mail future messages for this call — starting immediately with <code>ACK</code> ("I heard you picked up") and later <code>BYE</code>.</li>
+            <li><strong>Keep the switchboard in the loop (<span class="term" data-ref="record-route"><code>Record-Route</code> / <code>Route</code></span>):</strong> Normally a SIP proxy steps aside after ringing. If the proxy must stay in the middle (for firewalls or call logs), it stamps <code>Record-Route</code> on the <code>INVITE</code>, and both phones copy that into a <code>Route</code> header on every later request.</li>
+          </ul>
+          <p>
+            Now see why the 32-second drop happens: Bob's <code>200 OK</code> walks cleanly back along the <code>Via</code> breadcrumbs, so both phones immediately start streaming voice audio. Meanwhile, if the proxy omitted <code>Record-Route</code> and Bob accidentally wrote a private Wi-Fi address like <code>192.168.1.50</code> in his <code>Contact</code>, Alice's <code>ACK</code> flies straight into a dead end. Bob keeps resending <code>200 OK</code> (<strong>Timer G</strong>: <code>0.5 s, 1 s, 2 s, 4 s...</code>) until <strong>Timer H</strong> (<code>64 &times; 0.5 s = 32.0 s</code>) gives up and Bob's phone hangs up with <code>BYE</code>.
+          </p>
+          <p>
+            Finally, keep two scope IDs straight: a <span class="term" data-ref="transaction"><strong>single request-and-reply exchange (transaction)</strong></span> is tracked by the top <code>Via</code> <code>branch</code> (which always starts with <code>z9hG4bK</code>, a fixed prefix marking RFC 3261) plus the <code>CSeq</code> method. The <span class="term" data-ref="dialog"><strong>entire phone call (dialog)</strong></span> — spanning <code>INVITE</code>, mid-call hold (<code>re-INVITE</code>), and <code>BYE</code> — keeps the same <code>Call-ID</code>, <code>From</code> tag, and <code>To</code> tag from start to finish.
           </p>
         </div>
-        <aside class="margin-note">
-          <span class="mn-title">Why 2xx ACK has a new branch</span>
-          A failure <code>ACK</code> (<code>3xx–6xx</code>) shares the <code>INVITE</code> branch. A <code>200 OK ACK</code> starts a <strong>new end-to-end transaction</strong> because forking can return multiple <code>200 OK</code> answers.
-        </aside>
+        <div style="display:grid;gap:var(--s-4);">
+          <aside class="margin-note">
+            <span class="mn-title">Why switching to TCP will not save a bad Contact</span>
+            Running SIP over TCP stops hop-by-hop UDP retries (Timers A and G), so teams often hope TCP eliminates the 32-second drop. It does not: TCP only delivers bytes to the IP you aimed at. If Alice tries to open a TCP connection for <code>ACK</code> to an unreachable private <code>Contact</code> (<code>192.168.1.50</code>), the connection still fails and Bob still hangs up at 32.0&nbsp;s.
+          </aside>
+          <aside class="margin-note">
+            <span class="mn-title">Why ACK gets a fresh branch ID</span>
+            A single call can ring several of Bob's devices at once and return more than one <code>200 OK</code> (a <code>2xx</code>, or 200-series success reply). Minting a fresh <code>branch</code> ID makes each answer confirmation its own independent transaction.
+          </aside>
+        </div>
       </div>
 
       <div class="table-wrap">
@@ -331,41 +361,41 @@ Content-Type: application/sdp</code></pre>
           <thead>
             <tr>
               <th>SIP header</th>
-              <th>Scope</th>
-              <th>Writer</th>
-              <th>Failure if wrong</th>
+              <th>Plain-English job</th>
+              <th>Who writes it</th>
+              <th>What breaks if it is wrong</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td><span class="term" data-ref="via"><code>Via</code> + <code>branch=z9hG4bK...</code></span></td>
-              <td>Single transaction</td>
+              <td>Breadcrumb trail for one request and its replies (transaction)</td>
               <td>Each hop pushes on request, pops on reply</td>
-              <td>Responses (<code>100</code>, <code>180</code>, <code>200 OK</code>) never reach the caller.</td>
+              <td>Replies (<code>100</code>, <code>180</code>, <code>200 OK</code>) never find their way back to the caller.</td>
             </tr>
             <tr>
               <td><span class="term" data-ref="record-route"><code>Record-Route</code> / <code>Route</code></span></td>
-              <td>Whole dialog</td>
-              <td>Proxy adds <code>Record-Route</code>; UAs copy to <code>Route</code></td>
-              <td>Proxy drops out of mid-dialog <code>ACK</code> and <code>BYE</code>, breaking NAT or billing.</td>
+              <td>Keeps the switchboard in the loop for the whole call</td>
+              <td>Proxy adds <code>Record-Route</code>; phones copy it into <code>Route</code></td>
+              <td>Proxy drops out after ringing, leaving mid-call <code>ACK</code> and <code>BYE</code> stuck at firewalls.</td>
             </tr>
             <tr>
               <td><span class="term" data-ref="contact"><code>Contact</code></span></td>
-              <td>Whole dialog / binding</td>
-              <td>Endpoint UA (Alice / Bob)</td>
-              <td><code>200 OK</code> returns via <code>Via</code>, but <code>ACK</code> hits an unroutable IP &rarr; <strong>32&nbsp;s drop</strong>.</td>
+              <td>Your phone's direct door number for future messages</td>
+              <td>Each phone (Alice / Bob)</td>
+              <td><code>200 OK</code> returns via <code>Via</code>, audio works, then <code>ACK</code> hits a dead IP &rarr; <strong>32.0&nbsp;s drop</strong>.</td>
             </tr>
             <tr>
               <td><span class="term" data-ref="dialog"><code>Call-ID</code> + <code>From/To</code> tags</span></td>
-              <td>Whole dialog</td>
+              <td>Permanent session ID for the whole call (dialog)</td>
               <td>Caller sets <code>Call-ID</code> &amp; <code>From;tag</code>; callee adds <code>To;tag</code></td>
-              <td>Mid-call <code>re-INVITE</code> or <code>BYE</code> fails with <code>481 Call/Transaction Does Not Exist</code>.</td>
+              <td>Hold (<code>re-INVITE</code>) or hangup (<code>BYE</code>) gets rejected with <code>481 Call Does Not Exist</code>.</td>
             </tr>
             <tr>
               <td><span class="term" data-ref="transaction"><code>CSeq</code></span></td>
-              <td>Per-request order</td>
-              <td>Sender increments per new request</td>
-              <td>Out-of-order requests return <code>500</code>; <code>ACK</code> keeps its <code>INVITE</code> number.</td>
+              <td>Sequence number ordering requests inside a call</td>
+              <td>Sender adds +1 for each new request</td>
+              <td>Out-of-order requests fail with <code>500</code>; <code>ACK</code> keeps the same number as its <code>INVITE</code>.</td>
             </tr>
           </tbody>
         </table>
@@ -375,29 +405,32 @@ Content-Type: application/sdp</code></pre>
     <section id="lab" class="section-block">
       <div class="sec-head">
         <span class="sec-label">03 · Live lab</span>
-        <h2>Lab 01: Reproduce the 32-second drop and inspect Timer A, G, and H</h2>
+        <h2>Lab 01: Trigger the 32-second drop, test TCP, then fix the route</h2>
       </div>
 
       <div class="prose">
         <p>
-          RFC 3261 sets <code>T1 = 500&nbsp;ms</code> and <code>T2 = 4.0&nbsp;s</code>. Inject a private <code>Contact</code> IP to trigger Timer&nbsp;G/H (<code>64 &times; T1 = 32.0&nbsp;s</code>), test TCP, then fix <code>ACK</code> routing.
+          When a SIP message sent over UDP gets no reply, the sender retries on a doubling schedule — starting at half a second (<code>T1 = 0.5&nbsp;s</code>) and capping at four seconds (<code>T2 = 4.0&nbsp;s</code>) — before giving up at <code>32.0&nbsp;s</code> (<code>64 &times; T1</code>). That 32-second ceiling is <strong>Timer&nbsp;B</strong> for an unanswered <code>INVITE</code> (giving up with <code>408 Request Timeout</code>) and <strong>Timer&nbsp;H</strong> for an unconfirmed <code>200 OK</code> (hanging up with <code>BYE</code>). Break Bob's <code>Contact</code> address below to watch the call drop at 32.0&nbsp;s, verify that TCP alone cannot rescue a bad address, and then restore <code>ACK</code> routing.
         </p>
       </div>
 
-      <figure class="ve-figure" id="lab-01-root" aria-label="Interactive 32-second drop and RFC 3261 timer finite state machine simulator">
+      <figure class="ve-figure" id="lab-01-root" aria-label="Interactive 32-second call drop and RFC 3261 timer simulator">
         <div class="ve-frame">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">32-second drop and RFC 3261 timer simulator</span>
+            <span class="ve-frame-title">32-second call drop and retry timer simulator</span>
             <span id="lab1-badge"><span class="chip" data-st="info">In progress</span></span>
           </div>
+          <p style="margin:0;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--surface);font-size:var(--t-small);line-height:1.5;color:var(--text-dim);">
+            <strong>Try this:</strong> Click <code>Private Contact IP (192.168.1.50)</code> and watch Bob's <code>200 OK</code> succeed while Alice's <code>ACK</code> hits a dead end until <code>32.0 s</code>. Switch transport to <code>TCP</code> to prove it still drops, then turn <code>Record-Route</code> back on (or switch to a public Contact) to keep the call alive.
+          </p>
 
           <div class="ve-stage">
-            <svg id="lab1-svg" viewBox="0 0 920 330" role="img" aria-label="Dynamic SIP routing diagram and RFC 3261 exponential retransmission timeline showing Timer A, Timer G, and Timer H up to 32.0 seconds"></svg>
+            <svg id="lab1-svg" viewBox="0 0 920 330" role="img" aria-label="Dynamic SIP routing diagram and exponential retry timeline showing Timer A, Timer G, and Timer H up to 32.0 seconds"></svg>
           </div>
 
           <div class="kpis">
             <div class="kpi">
-              <span class="kpi-label">Dialog state</span>
+              <span class="kpi-label">Call state</span>
               <span class="kpi-val" id="lab1-kpi-state">Confirmed</span>
               <span class="kpi-sub" id="lab1-kpi-state-sub">ACK delivered</span>
             </div>
@@ -407,9 +440,9 @@ Content-Type: application/sdp</code></pre>
               <span class="kpi-sub" id="lab1-kpi-timer-sub">T1 = 0.5 s · T2 = 4.0 s</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Retransmits</span>
+              <span class="kpi-label">Retries sent</span>
               <span class="kpi-val" id="lab1-kpi-retries">0</span>
-              <span class="kpi-sub" id="lab1-kpi-retries-sub">UDP reliability</span>
+              <span class="kpi-sub" id="lab1-kpi-retries-sub">UDP retries</span>
             </div>
             <div class="kpi">
               <span class="kpi-label">Call outcome</span>
@@ -420,18 +453,18 @@ Content-Type: application/sdp</code></pre>
 
           <div class="lab-panel">
             <div class="control-group">
-              <label>Fault presets</label>
+              <label>Scenarios to test</label>
               <div class="btn-row" id="lab1-presets">
-                <button type="button" class="btn-toggle" data-preset="normal" aria-pressed="true">Healthy</button>
+                <button type="button" class="btn-toggle" data-preset="normal" aria-pressed="true">Healthy call</button>
                 <button type="button" class="btn-toggle" data-preset="bad-contact" aria-pressed="false">Private Contact IP (192.168.1.50)</button>
-                <button type="button" class="btn-toggle" data-preset="strip-rr" aria-pressed="false">Strip Record-Route (firewalled Bob)</button>
-                <button type="button" class="btn-toggle" data-preset="drop-100" aria-pressed="false">Drop 100 Trying (Timer A &rarr; B)</button>
+                <button type="button" class="btn-toggle" data-preset="strip-rr" aria-pressed="false">Proxy drops out (firewalled Bob)</button>
+                <button type="button" class="btn-toggle" data-preset="drop-100" aria-pressed="false">Lost 100 Trying (INVITE timeout)</button>
               </div>
             </div>
 
             <div class="lab-grid">
               <div class="control-group">
-                <label>Bob 200 OK Contact header</label>
+                <label>Bob's door number (Contact header)</label>
                 <div class="btn-row">
                   <button type="button" class="btn-toggle" id="lab1-btn-contact-ok" aria-pressed="true">Public (203.0.113.44)</button>
                   <button type="button" class="btn-toggle" id="lab1-btn-contact-bad" aria-pressed="false">Private (192.168.1.50)</button>
@@ -439,7 +472,7 @@ Content-Type: application/sdp</code></pre>
               </div>
 
               <div class="control-group">
-                <label>Proxy Record-Route (;lr)</label>
+                <label>Keep switchboard in path (Record-Route)</label>
                 <div class="btn-row">
                   <button type="button" class="btn-toggle" id="lab1-btn-rr-on" aria-pressed="true">Enabled</button>
                   <button type="button" class="btn-toggle" id="lab1-btn-rr-off" aria-pressed="false">Stripped</button>
@@ -447,15 +480,15 @@ Content-Type: application/sdp</code></pre>
               </div>
 
               <div class="control-group">
-                <label>Signaling transport</label>
+                <label>Network transport</label>
                 <div class="btn-row">
                   <button type="button" class="btn-toggle" id="lab1-btn-udp" aria-pressed="true">UDP (Timers A/G)</button>
-                  <button type="button" class="btn-toggle" id="lab1-btn-tcp" aria-pressed="false">TCP (reliable hop)</button>
+                  <button type="button" class="btn-toggle" id="lab1-btn-tcp" aria-pressed="false">TCP (no UDP retries)</button>
                 </div>
               </div>
 
               <div class="control-group">
-                <label>Timeline scrub <output id="lab1-time-out">32.0 s</output></label>
+                <label>Watch the clock <output id="lab1-time-out">32.0 s</output></label>
                 <div class="btn-row">
                   <button type="button" class="btn-primary" id="lab1-btn-play">Play timers</button>
                   <button type="button" class="btn" id="lab1-btn-step">Step tick</button>
@@ -471,7 +504,7 @@ Content-Type: application/sdp</code></pre>
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            An unreachable <span class="term" data-ref="contact">Contact</span> without <span class="term" data-ref="record-route">Record-Route</span> drops <span class="term" data-ref="ack">ACK</span> until Timer&nbsp;H fires at <code>32.0&nbsp;s</code>
+            An unreachable <span class="term" data-ref="contact">Contact address</span> without <span class="term" data-ref="record-route">Record-Route</span> loses <span class="term" data-ref="ack">ACK</span> until Timer&nbsp;H hangs up at <code>32.0&nbsp;s</code>
           </span>
         </figcaption>
       </figure>
@@ -480,11 +513,11 @@ Content-Type: application/sdp</code></pre>
     <section id="checks" class="section-block">
       <div class="sec-head">
         <span class="sec-label">04 · Checks</span>
-        <h2>Test your diagnosis before moving to SDP and RTP</h2>
+        <h2>Check your understanding before moving to live voice</h2>
       </div>
       <div class="prose">
         <p>
-          Diagnose the 32&nbsp;s drop, separate dialog and transaction keys, and check why TCP cannot cure a bad <code>Contact</code>.
+          Diagnose the 32-second drop, tell call IDs (dialog) apart from message IDs (transaction), and explain why TCP cannot fix a bad <code>Contact</code> address.
         </p>
       </div>
       <div data-socratic-module="m1-sip-signaling"></div>
@@ -492,20 +525,20 @@ Content-Type: application/sdp</code></pre>
       <div class="callout">
         <div><span class="chip" data-st="info">Python labs</span></div>
         <p>
-          Run <code>make lab-01</code> (RFC 3261 parser + timers) and <code>make lab-02</code> (401 Digest registrar).
+          Run <code>make lab-01</code> (SIP parser and 32-second timer simulator) and <code>make lab-02</code> (Digest login phonebook server) in Python.
         </p>
       </div>
     </section>
 
     <nav class="module-pager" aria-label="Module navigation">
-      <a class="btn" href="./00-copper-to-packets.html">&larr; Module 00: Copper to packets</a>
-      <a class="btn-primary" href="./02-sdp-rtp-quality.html">Module 02: SDP, RTP, and quality &rarr;</a>
+      <a class="btn" href="./00-copper-to-packets.html">&larr; Module 00: Voice to packets</a>
+      <a class="btn-primary" href="./02-sdp-rtp-quality.html">Module 02: Streaming voice (RTP) &rarr;</a>
     </nav>
   </main>
 
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <span>Module 01 · SIP signaling · RFC 3261, RFC 7616</span>
+      <span>Part 1 · Module 01 · How two phones find each other and ring</span>
       <span><a href="../tutor.html">Tutor</a> · <a href="./02-sdp-rtp-quality.html">Next module &rarr;</a></span>
     </div>
   </footer>

@@ -1,4 +1,4 @@
-/* Module 04 Interactive Lab: Proxy vs B2BUA, dialplan, parallel forking, and CDR sandbox
+/* Module 04 Interactive Lab: Forwarding server (Proxy) vs Middleman (B2BUA), dialplan, ring groups, and call logs
  * Pure local JavaScript state machine with live SVG topology, SIP wire trace,
  * SQL CDR JSON generation, and SocraticTutor.recordLabPass verification.
  */
@@ -7,15 +7,17 @@
 
   const DIALPLAN_ROUTES = {
     '1001': {
-      rule: '^1[0-9]{3}$ -> internal_ext',
+      rule: '^1[0-9]{3}$ -> office_extension',
+      ruleLabel: 'Rule: Office extension',
       label: 'Alice desk (1001)',
       targets: [{ ext: '1001', label: 'Alice desk', ip: '10.0.1.15:5060', rtp: 16400 }],
       localOnly: false,
       ringSec: 11,
-      note: 'Single AoR binding in Redis location table.'
+      note: 'One phone registered in the Redis phonebook.'
     },
     '1002': {
-      rule: '^1[0-9]{3}$ -> internal_multi_aor',
+      rule: '^1[0-9]{3}$ -> multi_device_ring',
+      ruleLabel: 'Rule: Multi-device ring',
       label: 'Bob multi-device (1002)',
       targets: [
         { ext: '1002-desk', label: 'Bob desk', ip: '10.0.2.28:5060', rtp: 18200 },
@@ -23,10 +25,11 @@
       ],
       localOnly: false,
       ringSec: 9,
-      note: 'Two contacts registered under sip:1002@pbx.local (parallel ring).'
+      note: 'Two devices registered under extension 1002 ring together.'
     },
     '2000': {
       rule: '^2000$ -> ring_group_sales',
+      ruleLabel: 'Rule: Sales ring group',
       label: 'Sales ring group (2000)',
       targets: [
         { ext: '1001', label: 'Sales · 1001', ip: '10.0.1.15:5060', rtp: 16400 },
@@ -35,31 +38,34 @@
       ],
       localOnly: false,
       ringSec: 14,
-      note: 'Parallel forking across 3 agents; first 200 OK wins and losing branches get CANCEL.'
+      note: 'Rings all three sales desks at once (parallel forking); first answer wins and the other two get CANCEL.'
     },
     '*97': {
-      rule: '^\\*97$ -> app_voicemail_ivr',
-      label: 'Voicemail / IVR (*97)',
-      targets: [{ ext: 'IVR', label: 'Local media app', ip: '127.0.0.1:local', rtp: 30000 }],
+      rule: '^\\*97$ -> voicemail_menu',
+      ruleLabel: 'Rule: Voicemail menu',
+      label: 'Voicemail menu (*97)',
+      targets: [{ ext: 'voicemail', label: 'Local voicemail app', ip: '127.0.0.1:local', rtp: 30000 }],
       localOnly: true,
       ringSec: 1,
-      note: 'Requires B2BUA to answer Leg A locally with 200 OK, stream WAV prompts, and read RFC 4733 DTMF.'
+      note: 'Needs a middleman server (B2BUA) to answer Leg A itself, play greetings, and read keypad presses.'
     },
     '+14155550199': {
-      rule: '^\\+[1-9][0-9]{6,14}$ -> outbound_itsp_trunk',
-      label: 'ITSP trunk (+14155550199)',
-      targets: [{ ext: 'ITSP', label: 'Carrier trunk', ip: '192.0.2.50:5061', rtp: 42100 }],
+      rule: '^\\+[1-9][0-9]{6,14}$ -> carrier_trunk',
+      ruleLabel: 'Rule: Carrier trunk',
+      label: 'Carrier trunk (+14155550199)',
+      targets: [{ ext: 'carrier', label: 'Phone carrier', ip: '192.0.2.50:5061', rtp: 42100 }],
       localOnly: false,
       ringSec: 12,
-      note: 'E.164 normalization, Caller-ID / P-Asserted-Identity rewrite, and outbound ACL check.'
+      note: 'Formats to international E.164, sets company caller ID, and checks outbound permissions.'
     },
     '911': {
-      rule: '^911$ -> priority_e911_override',
-      label: 'Emergency PSAP (911)',
-      targets: [{ ext: 'E911', label: 'PSAP trunk', ip: '192.0.2.91:5061', rtp: 49900 }],
+      rule: '^911$ -> priority_emergency',
+      ruleLabel: 'Rule: Emergency priority',
+      label: 'Emergency dispatch (911)',
+      targets: [{ ext: '911-disp', label: 'Emergency dispatch', ip: '192.0.2.91:5061', rtp: 49900 }],
       localOnly: false,
       ringSec: 4,
-      note: 'Evaluated first in dialplan; bypasses toll ACLs and attaches registered street address (PIDF-LO).'
+      note: 'Checked first in the routing rules; skips outbound restrictions and attaches office street address.'
     }
   };
 
@@ -118,7 +124,7 @@
     let q850 = 16;
     let q850Text = 'Normal clearing';
     let billingIntegrity = 'clean';
-    let mediaState = isB2BUA ? 'Anchored (:30000 <-> :30002)' : 'Direct peer RTP';
+    let mediaState = isB2BUA ? 'Bridged (:30000 ↔ :30002)' : 'Direct phone-to-phone';
     let summary = '';
 
     if (proxyCannotAnswer) {
@@ -129,8 +135,8 @@
       billsec = 0;
       q850 = 79;
       q850Text = 'Service not implemented';
-      mediaState = 'Blocked (no media stack)';
-      summary = 'A SIP proxy cannot answer Leg A locally to play voicemail prompts or collect RFC 4733 DTMF. Switch to B2BUA mode so the PBX can answer 200 OK and stream media.';
+      mediaState = 'Blocked (no audio engine)';
+      summary = 'A forwarding server (SIP proxy) cannot answer a call itself to play voicemail greetings or read keypad presses. Switch to Middleman server (B2BUA PBX) so the system can answer 200 OK and stream audio.';
     } else if (state.outcome === 'answered') {
       talkSec = 42;
       duration = ringSec + talkSec;
@@ -140,8 +146,8 @@
       q850 = 16;
       q850Text = 'Normal clearing';
       summary = isB2BUA
-        ? `B2BUA matched "${route.rule}", terminated Leg A (${cidA}), and originated ${route.targets.length} Leg B dialog(s). ${isFork ? `${route.targets[winnerIdx].label} answered first; losing branches received CANCEL and 487.` : 'RTP stayed anchored on :30000 <-> :30002.'}`
-        : `Proxy forwarded one Call-ID (${cidA}) to the target(s). RTP bypassed the proxy directly between endpoints, and Via/Contact/SDP stayed visible.`;
+        ? `The middleman server (B2BUA) matched ${route.ruleLabel} (${route.rule}), answered Alice on Leg A (${cidA}), and placed ${route.targets.length} separate Leg B call(s). ${isFork ? `${route.targets[winnerIdx].label} picked up first, so the other desks received CANCEL (487 Request Terminated).` : 'Voice stayed anchored on the audio bridge (:30000 ↔ :30002).'}`
+        : `The forwarding server passed one shared Call-ID (${cidA}) along and stepped out of the way. Voice audio flew directly between the phones, leaving internal IPs visible and bypassing the server.`;
     } else if (state.outcome === 'busy') {
       ringSec = 6;
       duration = 6;
@@ -150,8 +156,8 @@
       dispLabel = 'Busy';
       q850 = 17;
       q850Text = 'User busy';
-      mediaState = 'No RTP established';
-      summary = `Target returned 486 Busy Here (Q.850 cause 17). Without a 200 OK, answer_time is null and billsec is 0 s (duration = ${duration} s).`;
+      mediaState = 'No audio started';
+      summary = `The destination replied 486 Busy Here — Line busy (Q.850 #17). Because nobody answered with 200 OK, answer_time stays null and billsec is 0 s while total duration records the ${duration} s attempt.`;
     } else if (state.outcome === 'cancel') {
       ringSec = 9;
       duration = 9;
@@ -160,8 +166,8 @@
       dispLabel = 'No answer';
       q850 = 16;
       q850Text = 'Originator cancel (487)';
-      mediaState = 'Cancelled before 200 OK';
-      summary = `Caller hung up after ${ringSec} s of ringing. Because no 200 OK confirmed the dialog, the core sent CANCEL (not BYE) to ${route.targets.length} pending branch(es) and received 487 Request Terminated. Billsec is 0 s.`;
+      mediaState = 'Stopped while ringing';
+      summary = `Alice hung up after ${ringSec} s of ringing. Because nobody had answered yet, the server sent CANCEL (not BYE) to stop ${route.targets.length} ringing phone(s) and received 487 Request Terminated. Billable talk time is 0 s.`;
     } else if (state.outcome === 'rtp_timeout') {
       talkSec = 27;
       if (isB2BUA) {
@@ -173,18 +179,18 @@
         q850 = 102;
         q850Text = 'Media timeout';
         billingIntegrity = 'clean_rtp_watchdog';
-        mediaState = 'Timeout -> BYE sent';
-        summary = 'Caller battery died after 27 s without sending BYE. Because the B2BUA anchors RTP on :30000, the watchdog detected 30 s of silence, sent BYE on Leg B, and closed the CDR.';
+        mediaState = '30 s timeout → BYE sent';
+        summary = 'Alice lost power after 27 s without sending BYE. Because voice flows through the B2BUA audio bridge on :30000, the watchdog noticed 30 s of total silence, hung up Leg B with BYE, and closed the call log cleanly.';
       } else {
         duration = 14400;
         billsec = 14386;
         disposition = 'GHOST_ACTIVE';
         dispLabel = 'Ghost call';
         q850 = 0;
-        q850Text = 'Unclosed dialog';
+        q850Text = 'Unclosed call';
         billingIntegrity = 'corrupt_ghost_call';
-        mediaState = 'Blind (direct RTP stopped)';
-        summary = 'Caller battery died without sending BYE. Because RTP bypassed the SIP proxy, the proxy never saw audio stop and left a ghost call open in billing.';
+        mediaState = 'Blind (direct audio stopped)';
+        summary = 'Alice lost power without sending BYE. Because voice audio skipped the forwarding server completely, the server never knew the call died and left a ghost call open in billing.';
       }
     }
 
@@ -200,9 +206,9 @@
 
     const cdrObj = {
       cdr_id: `cdr-${state.mode}-${state.dial.replace(/[^0-9a-z]/gi, '')}-${state.outcome}`,
-      architecture: isB2BUA ? 'B2BUA' : 'STATEFUL_PROXY',
+      architecture: isB2BUA ? 'B2BUA' : 'SIP_PROXY',
       call_id_leg_a: cidA,
-      call_id_leg_b: proxyCannotAnswer ? null : route.localOnly ? 'local-ivr-channel' : legBCids[winnerIdx],
+      call_id_leg_b: proxyCannotAnswer ? null : route.localOnly ? 'local-voicemail-app' : legBCids[winnerIdx],
       src: '1001',
       dst: state.dial,
       dialplan_rule: route.rule,
@@ -217,14 +223,14 @@
     };
 
     const traceLines = [
-      `# Dialplan match: ${route.rule}`,
-      `# Location lookup: ${route.targets.map((t) => `${t.ext}@${t.ip}`).join(', ')}`,
+      `# Routing rule matched: ${route.rule}`,
+      `# Phonebook lookup: ${route.targets.map((t) => `${t.ext}@${t.ip}`).join(', ')}`,
       ''
     ];
     if (proxyCannotAnswer) {
       traceLines.push(
         `Alice  --> Proxy : INVITE sip:*97@pbx.local [Call-ID: ${cidA}]`,
-        `Proxy  --> Alice : 501 Not Implemented (proxy cannot terminate IVR media)`,
+        `Proxy  --> Alice : 501 Not Implemented (forwarding server cannot play voicemail audio)`,
         `Alice  --> Proxy : ACK sip:*97@pbx.local`
       );
     } else if (route.localOnly && isB2BUA) {
@@ -232,9 +238,9 @@
         `Alice  --> B2BUA : INVITE sip:*97@pbx.local [Leg A: ${cidA}]`,
         `B2BUA  --> Alice : 200 OK (SDP c=203.0.113.10 m=audio 30000)`,
         `Alice  --> B2BUA : ACK`,
-        `B2BUA  <=> Alice : RTP audio prompt ("You have 2 new messages...") + RFC 4733 DTMF`,
+        `B2BUA  <=> Alice : Voice greeting ("You have 2 new messages...") + keypad digits (RFC 4733)`,
         state.outcome === 'rtp_timeout'
-          ? `[+57s] B2BUA RTP watchdog: 0 packets for 30 s -> tear down Leg A and write CDR`
+          ? `[+57s] Audio watchdog: 0 packets for 30 s -> close Leg A and write call log`
           : `Alice  --> B2BUA : BYE [Leg A: ${cidA}] -> 200 OK`
       );
     } else {
@@ -262,8 +268,8 @@
       } else {
         const win = route.targets[winnerIdx];
         traceLines.push(`Targets --> Alice : 180 Ringing (${ringSec} s)`);
-        traceLines.push(`${win.ext.padEnd(9)} --> ${isB2BUA ? 'B2BUA' : 'Proxy'} : 200 OK (winner, SDP ${win.ip}:${win.rtp})`);
-        traceLines.push(`${isB2BUA ? 'B2BUA' : 'Proxy'}  --> Alice : 200 OK (SDP ${isB2BUA ? '203.0.113.10:30000' : `${win.ip}:${win.rtp}`}) -> ACK`);
+        traceLines.push(`${win.ext.padEnd(9)} --> ${isB2BUA ? 'B2BUA' : 'Proxy'} : 200 OK (picked up first, audio ${win.ip}:${win.rtp})`);
+        traceLines.push(`${isB2BUA ? 'B2BUA' : 'Proxy'}  --> Alice : 200 OK (audio ${isB2BUA ? '203.0.113.10:30000' : `${win.ip}:${win.rtp}`}) -> ACK`);
         if (isFork) {
           route.targets.forEach((t, idx) => {
             if (idx !== winnerIdx) {
@@ -274,14 +280,14 @@
         if (state.outcome === 'answered') {
           traceLines.push(
             isB2BUA
-              ? `[+42s] RTP bridge active (:30000 <-> :30002), Alice sends BYE -> B2BUA sends BYE on Leg B`
-              : `[+42s] Direct RTP (Alice <-> ${win.ext}), Alice sends BYE -> Proxy forwards BYE`
+              ? `[+42s] Audio bridged (:30000 <-> :30002), Alice sends BYE -> B2BUA sends BYE on Leg B`
+              : `[+42s] Direct audio (Alice <-> ${win.ext}), Alice sends BYE -> Proxy forwards BYE`
           );
         } else if (state.outcome === 'rtp_timeout') {
           traceLines.push(
             isB2BUA
-              ? `[+27s] Alice battery dies (0 RTP packets, no BYE sent)\n[+57s] B2BUA RTP watchdog fires -> sends BYE to ${win.ext} [${legBCids[winnerIdx]}] -> CDR closed`
-              : `[+27s] Alice battery dies (0 RTP packets, no BYE sent)\n[+?? ] Proxy sees no media and no BYE -> ghost call stays open`
+              ? `[+27s] Alice battery dies (0 audio packets, no BYE sent)\n[+57s] B2BUA watchdog fires -> sends BYE to ${win.ext} [${legBCids[winnerIdx]}] -> call log closed`
+              : `[+27s] Alice battery dies (0 audio packets, no BYE sent)\n[+?? ] Forwarding server sees no audio and no BYE -> ghost call stays open`
           );
         }
       }
@@ -315,10 +321,10 @@
     const count = targets.length;
     const ys = count === 1 ? [170] : count === 2 ? [110, 232] : [76, 170, 264];
 
-    const coreTitle = sim.isB2BUA ? 'B2BUA PBX core' : 'Stateful SIP proxy';
+    const coreTitle = sim.isB2BUA ? 'Middleman (B2BUA PBX)' : 'Forwarding server (Proxy)';
     const coreSub = sim.isB2BUA
-      ? 'UAS Leg A | Dialplan | UAC Leg B'
-      : 'Single Call-ID | No media stack';
+      ? 'Leg A | Routing rules | Leg B'
+      : '1 shared Call-ID | No audio bridge';
     const coreClass = sim.proxyCannotAnswer
       ? 've-n is-risk'
       : sim.isB2BUA
@@ -343,32 +349,32 @@
         let boxCls = 've-n';
         let edgeCls = 've-e is-sig is-info';
         let edgeColor = 'var(--info)';
-        let edgeLabel = sim.isB2BUA ? `Leg B${idx + 1}` : 'Same CID';
+        let edgeLabel = sim.isB2BUA ? `Leg B${idx + 1}` : 'Same Call-ID';
         let sub2 = t.ip;
 
         if (sim.proxyCannotAnswer) {
           boxCls = 've-n is-dashed';
           edgeCls = 've-e is-sig is-risk';
           edgeColor = 'var(--risk)';
-          edgeLabel = '501 unreachable';
+          edgeLabel = '501 cannot answer';
         } else if (isWinner) {
           boxCls = state.outcome === 'rtp_timeout' && !sim.isB2BUA ? 've-n is-risk' : 've-n is-ok';
           edgeCls = 've-e is-ok';
           edgeColor = 'var(--ok)';
-          edgeLabel = sim.isB2BUA ? `200 OK · ${sim.legBCids[idx].slice(0, 11)}` : '200 OK (same CID)';
-          sub2 = state.outcome === 'rtp_timeout' && sim.isB2BUA ? 'BYE via RTP timeout' : `Winner · RTP :${t.rtp}`;
+          edgeLabel = sim.isB2BUA ? `200 OK · ${sim.legBCids[idx].slice(0, 11)}` : '200 OK (same ID)';
+          sub2 = state.outcome === 'rtp_timeout' && sim.isB2BUA ? 'Hung up by watchdog' : `Answered · port :${t.rtp}`;
         } else if (isCancelled) {
           boxCls = 've-n is-dashed';
           edgeCls = 've-e is-sig is-risk';
           edgeColor = 'var(--risk)';
-          edgeLabel = 'CANCEL -> 487';
+          edgeLabel = 'CANCEL → 487';
           sub2 = 'Stopped ringing';
         } else if (isBusy) {
           boxCls = 've-n is-risk';
           edgeCls = 've-e is-sig is-risk';
           edgeColor = 'var(--risk)';
           edgeLabel = '486 Busy Here';
-          sub2 = 'Q.850 cause 17';
+          sub2 = 'Line busy (Q.850 #17)';
         }
 
         return `
@@ -393,8 +399,8 @@
         mediaOverlay = `
           <g class="ve-n ${dead ? 'is-risk' : 'is-ok'}">
             <rect class="box" x="326" y="216" width="230" height="64" rx="6" />
-            <text x="441" y="241" text-anchor="middle" font-size="12.5" font-weight="500">${dead ? 'RTP watchdog tripped' : 'RTP media bridge'}</text>
-            <text x="441" y="260" text-anchor="middle" font-size="10.5" class="mono dim">${dead ? '0 pkt for 30 s -> BYE Leg B' : ':30000 (Leg A) <-> :30002 (Leg B)'}</text>
+            <text x="441" y="241" text-anchor="middle" font-size="12.5" font-weight="500">${dead ? 'Audio watchdog tripped' : 'Audio bridge (RTP)'}</text>
+            <text x="441" y="260" text-anchor="middle" font-size="10.5" class="mono dim">${dead ? '0 audio for 30 s → BYE Leg B' : ':30000 (A) ↔ :30002 (B)'}</text>
           </g>
           <path class="ve-e ${rtpStroke}" d="M 110 206 L 110 248 L 322 248" style="color:${rtpColor}" marker-end="url(#l4-ah)" />
           ${sim.route.localOnly ? '' : `<path class="ve-e ${rtpStroke}" d="M 556 248 L 664 248 L 694 ${winY + 14}" style="color:${rtpColor}" marker-end="url(#l4-ah)" />`}
@@ -403,7 +409,7 @@
         const dead = state.outcome === 'rtp_timeout';
         mediaOverlay = `
           <path class="ve-e ${dead ? 'is-risk' : 'is-info'}" stroke-dasharray="${dead ? '5 4' : 'none'}" d="M 110 206 L 110 304 L 795 304 L 795 ${winY + 34}" style="color:${dead ? 'var(--risk)' : 'var(--info)'}" marker-end="url(#l4-ah)" />
-          <text x="441" y="295" text-anchor="middle" font-size="11" class="mono">${dead ? 'Direct RTP stopped — proxy blind (ghost call)' : 'Direct peer-to-peer RTP (bypasses proxy)'}</text>
+          <text x="441" y="295" text-anchor="middle" font-size="11" class="mono">${dead ? 'Direct audio died — server blind (ghost call)' : 'Direct phone-to-phone audio (skips server)'}</text>
         `;
       }
     }
@@ -419,10 +425,10 @@
       <text class="ve-bnd-t" x="26" y="34">Caller · Ext 1001</text>
 
       <rect class="ve-bnd" x="296" y="14" width="290" height="312" rx="6" />
-      <text class="ve-bnd-t" x="310" y="34">${sim.isB2BUA ? 'B2BUA core + dialplan' : 'Stateful SIP proxy'}</text>
+      <text class="ve-bnd-t" x="310" y="34">${sim.isB2BUA ? 'Middleman PBX + routing rules' : 'Forwarding server (SIP proxy)'}</text>
 
       <rect class="ve-bnd" x="676" y="14" width="230" height="312" rx="6" />
-      <text class="ve-bnd-t" x="688" y="34">${sim.route.localOnly ? 'Local media app' : 'Registered targets'}</text>
+      <text class="ve-bnd-t" x="688" y="34">${sim.route.localOnly ? 'Local voicemail app' : 'Destination phones'}</text>
 
       <g class="${callerBoxCls}">
         <rect class="box" x="28" y="128" width="166" height="78" rx="6" />
@@ -438,7 +444,7 @@
         <rect class="box" x="326" y="96" width="230" height="88" rx="6" />
         <text x="441" y="126" text-anchor="middle" font-size="13.5" font-weight="500">${escapeXml(coreTitle)}</text>
         <text x="441" y="146" text-anchor="middle" font-size="10.5" class="mono dim">${escapeXml(coreSub)}</text>
-        <text x="441" y="166" text-anchor="middle" font-size="10.5" class="mono">${escapeXml(sim.route.rule.split('->')[1]?.trim() || '')}</text>
+        <text x="441" y="166" text-anchor="middle" font-size="10.5" class="mono">${escapeXml(sim.route.ruleLabel)}</text>
       </g>
 
       ${targetSvg}
@@ -483,7 +489,7 @@
         badge.textContent = 'Lab verified';
       } else {
         badge.dataset.st = 'info';
-        badge.textContent = 'Challenge: run B2BUA on 2000 (answered and unanswered)';
+        badge.textContent = 'Challenge: run Middleman (B2BUA) on ring group 2000 (answered and unanswered)';
       }
     }
   };
@@ -519,14 +525,14 @@
       : 1;
 
     if (kLegs) kLegs.textContent = String(legCount);
-    if (kLegsSub) kLegsSub.textContent = sim.isB2BUA ? (sim.route.localOnly ? 'Leg A local IVR' : `Leg A + ${sim.route.targets.length} Leg B`) : '1 forwarded dialog';
+    if (kLegsSub) kLegsSub.textContent = sim.isB2BUA ? (sim.route.localOnly ? 'Leg A local voicemail app' : `Leg A + ${sim.route.targets.length} Leg B`) : '1 forwarded call';
     if (kCids) {
       kCids.textContent = String(cidCount);
       kCids.className = `kpi-val ${sim.isB2BUA ? 'is-accent' : ''}`;
     }
-    if (kCidsSub) kCidsSub.textContent = sim.isB2BUA ? 'Isolated Call-IDs' : 'Shared Call-ID';
+    if (kCidsSub) kCidsSub.textContent = sim.isB2BUA ? 'Separate Call-IDs' : 'Shared Call-ID';
     if (kRtp) {
-      kRtp.textContent = sim.proxyCannotAnswer ? 'Error' : sim.isB2BUA ? 'Anchored' : 'Direct';
+      kRtp.textContent = sim.proxyCannotAnswer ? 'Blocked' : sim.isB2BUA ? 'Bridged' : 'Direct';
       kRtp.className = `kpi-val ${sim.proxyCannotAnswer || (state.outcome === 'rtp_timeout' && !sim.isB2BUA) ? 'is-risk' : sim.isB2BUA ? 'is-ok' : ''}`;
     }
     if (kRtpSub) kRtpSub.textContent = sim.mediaState;
@@ -534,7 +540,7 @@
       kBill.textContent = `${sim.duration} s / ${sim.billsec} s`;
       kBill.className = `kpi-val ${sim.disposition === 'GHOST_ACTIVE' ? 'is-risk' : ''}`;
     }
-    if (kBillSub) kBillSub.textContent = sim.billsec > 0 ? 'duration / billsec' : 'Unanswered (billsec = 0)';
+    if (kBillSub) kBillSub.textContent = sim.billsec > 0 ? 'Total / billable talk' : 'Unanswered (billsec = 0)';
     if (kDisp) {
       kDisp.textContent = sim.dispLabel;
       kDisp.className = `kpi-val ${

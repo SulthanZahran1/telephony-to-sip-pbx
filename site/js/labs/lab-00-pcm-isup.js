@@ -1,7 +1,7 @@
-/* Lab 00 — Waveform Sampler, Packetization Overhead Ruler & Q.850 <-> SIP Mapper
+/* Lab 00 — Voice Wave Sampler, Packet Envelope Ruler & Hangup Code Mapper
  * Pure local JS; no external dependencies.
  * Verifies Module 00 labChallenge:
- *   Compare G.711 PCMU at 10 ms (96 kbps, 33.3% overhead) and 20 ms (80 kbps, 20.0% overhead)
+ *   Compare G.711 at 10 ms (96 kbps, 33.3% overhead) and 20 ms (80 kbps, 20.0% overhead)
  *   plus confirm an 8 kHz Nyquist-safe sample rate -> SocraticTutor.recordLabPass('m0-copper-packets').
  */
 (() => {
@@ -9,61 +9,61 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
   const CODECS = {
-    g711: { name: 'G.711 PCMU / PCMA', kbps: 64, clock: 8000, note: 'Uncompressed 8-bit companded PCM (8 B/ms)' },
-    g722: { name: 'G.722 wideband', kbps: 64, clock: 16000, note: '16 kHz wideband speech in 64 kbps (RTP clock 8000)' },
-    opus: { name: 'Opus voice (32 kbps)', kbps: 32, clock: 48000, note: 'Adaptive wideband/fullband with built-in FEC' },
-    g729: { name: 'G.729A', kbps: 8, clock: 8000, note: 'Compressed 10 ms frames; headers dominate wire rate' }
+    g711: { name: 'G.711 classic phone', short: 'G.711', kbps: 64, clock: 8000, note: 'Uncompressed 8-bit phone audio (8 B/ms)' },
+    g722: { name: 'G.722 HD voice', short: 'G.722', kbps: 64, clock: 16000, note: 'Crisper wideband speech inside 64 kbps' },
+    opus: { name: 'Opus modern voice', short: 'Opus', kbps: 32, clock: 48000, note: 'Adaptive internet codec with built-in loss recovery' },
+    g729: { name: 'G.729A compressed', short: 'G.729A', kbps: 8, clock: 8000, note: 'Heavily compressed; fixed packet headers dominate wire rate' }
   };
 
   const Q850_MAP = {
     '16': {
       cause: 16,
-      isup: 'REL (normal call clearing)',
+      isup: 'REL (normal hangup)',
       sip: 'BYE / 200 OK',
       header: 'BYE sip:bob@203.0.113.44:5060 SIP/2.0\nReason: Q.850;cause=16;text="Normal call clearing"',
-      meaning: 'Normal hangup; billing stops here.'
+      meaning: 'Someone hung up normally and the billing clock stops.'
     },
     '17': {
       cause: 17,
       isup: 'REL (user busy)',
       sip: '486 Busy Here',
       header: 'SIP/2.0 486 Busy Here\nReason: Q.850;cause=17;text="User busy"',
-      meaning: 'Line occupied; routes to voicemail or busy tone (billsec = 0).'
+      meaning: 'The other line is already on a call, so your phone system (PBX) plays busy or sends you to voicemail (0 billable seconds).'
     },
     '1': {
       cause: 1,
       isup: 'REL (unallocated number)',
       sip: '404 Not Found',
       header: 'SIP/2.0 404 Not Found\nReason: Q.850;cause=1;text="Unallocated number"',
-      meaning: 'Dialed E.164 number is not assigned in carrier routing tables.'
+      meaning: 'The phone number you dialed is not assigned to anyone.'
     },
     '19': {
       cause: 19,
       isup: 'REL (no answer)',
       sip: '480 Temporarily Unavailable',
       header: 'SIP/2.0 480 Temporarily Unavailable\nReason: Q.850;cause=19;text="No answer"',
-      meaning: 'Phone rang past the alerting timer without ANM / 200 OK.'
+      meaning: 'The phone kept ringing until the timeout expired without anyone picking up.'
     },
     '21': {
       cause: 21,
       isup: 'REL (call rejected)',
       sip: '603 Decline (or 403 Forbidden)',
       header: 'SIP/2.0 603 Decline\nReason: Q.850;cause=21;text="Call rejected"',
-      meaning: 'Endpoint or carrier policy refused the call.'
+      meaning: 'The person pressed decline, or a carrier policy blocked the call.'
     },
     '34': {
       cause: 34,
       isup: 'REL (no circuit available)',
       sip: '503 Service Unavailable',
       header: 'SIP/2.0 503 Service Unavailable\nReason: Q.850;cause=34;text="No circuit available"',
-      meaning: 'Trunk full; fail over to Carrier B via LCR.'
+      meaning: 'That carrier link is full, so your phone system (PBX) should automatically try backup Carrier B.'
     },
     '41': {
       cause: 41,
       isup: 'REL (temporary failure)',
       sip: '503 Service Unavailable',
       header: 'SIP/2.0 503 Service Unavailable\nReason: Q.850;cause=41;text="Temporary failure"',
-      meaning: 'Transient upstream switch outage; retry on an alternate route.'
+      meaning: 'A short upstream outage occurred; retry the call on another carrier route.'
     }
   };
 
@@ -212,11 +212,11 @@
 
       waveSvg.appendChild(el('text', {
         x: left, y: 18, 'font-size': 11.5, class: 'mono', 'font-weight': 500
-      }, `Input ${fTone.toLocaleString()} Hz tone at ${fSample.toLocaleString()} Hz (Nyquist ${nyq.toLocaleString()} Hz)`));
+      }, `Tone ${fTone.toLocaleString()} Hz · ${fSample.toLocaleString()} snapshots/sec (limit ${nyq.toLocaleString()} Hz)`));
 
       const statusText = isAliased
-        ? `✕ Aliasing: ${fTone} Hz folds into ${Math.round(fRecon)} Hz`
-        : `● Nyquist safe: ${(fSample / fTone).toFixed(1)} samples/cycle`;
+        ? `✕ Distorted (aliased): ${fTone} Hz sounds like ${Math.round(fRecon)} Hz`
+        : `● Clean capture: ${(fSample / fTone).toFixed(1)} snapshots per wave`;
       waveSvg.appendChild(el('text', {
         x: right, y: 18, 'text-anchor': 'end', 'font-size': 11.5, class: 'mono', 'font-weight': 500,
         fill: isAliased ? 'var(--risk)' : 'var(--ok)'
@@ -286,16 +286,22 @@
         x: xPay, y: barY, width: wPay, height: barH,
         fill: 'var(--ok-dim)', stroke: 'var(--ok)', 'stroke-width': 1.6
       }));
+      const payTitle = wPay < 260
+        ? `${CODECS[state.codec].short} voice`
+        : `${CODECS[state.codec].name} voice data`;
+      const paySub = wPay < 260
+        ? `${calc.payloadBytes} B (${(100 - calc.overheadPct).toFixed(1)}%)`
+        : `${calc.payloadBytes} B (${state.ptime} ms slice) · ${(100 - calc.overheadPct).toFixed(1)}% useful voice`;
       rulerPay.appendChild(el('text', {
-        x: xPay + wPay / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', 'font-weight': 500
-      }, `${CODECS[state.codec].name} payload`));
+        x: xPay + wPay / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': wPay < 260 ? 11 : 12, class: 'mono', 'font-weight': 500
+      }, payTitle));
       rulerPay.appendChild(el('text', {
-        x: xPay + wPay / 2, y: barY + 38, 'text-anchor': 'middle', 'font-size': 11, class: 'mono'
-      }, `${calc.payloadBytes} B (${state.ptime} ms) · ${(100 - calc.overheadPct).toFixed(1)}% voice`));
+        x: xPay + wPay / 2, y: barY + 38, 'text-anchor': 'middle', 'font-size': wPay < 260 ? 10.5 : 11, class: 'mono'
+      }, paySub));
 
       rulerDims.appendChild(el('text', {
         x: left, y: 24, 'font-size': 11.5, class: 'mono', 'font-weight': 500
-      }, `Single L3 VoIP packet — ${calc.totalBytes} B × ${calc.pps} pkt/s = ${calc.wireKbps.toFixed(1)} kbps`));
+      }, `One internet voice packet — ${calc.totalBytes} B total × ${calc.pps} packets/sec = ${calc.wireKbps.toFixed(1)} kbps on the wire`));
 
       const dimY = 114;
       const gHdrDim = el('g', { class: 've-dim is-key' });
@@ -303,8 +309,11 @@
       gHdrDim.appendChild(el('line', { x1: left, y1: dimY - 5, x2: left, y2: dimY + 5 }));
       gHdrDim.appendChild(el('line', { x1: left + wHdr - 2, y1: dimY - 5, x2: left + wHdr - 2, y2: dimY + 5 }));
       gHdrDim.appendChild(el('text', {
-        x: left + wHdr / 2, y: dimY + 18, 'text-anchor': 'middle', 'font-size': 11, class: 'mono'
-      }, `40 B fixed (${calc.overheadPct.toFixed(1)}%)`));
+        x: wHdr < 190 ? left : left + wHdr / 2,
+        y: dimY + 18,
+        'text-anchor': wHdr < 190 ? 'start' : 'middle',
+        'font-size': 11, class: 'mono'
+      }, `40 B fixed envelope (${calc.overheadPct.toFixed(1)}%)`));
       rulerDims.appendChild(gHdrDim);
 
       const gPayDim = el('g', { class: 've-dim' });
@@ -312,8 +321,11 @@
       gPayDim.appendChild(el('line', { x1: xPay + 2, y1: dimY - 5, x2: xPay + 2, y2: dimY + 5 }));
       gPayDim.appendChild(el('line', { x1: left + maxBarW, y1: dimY - 5, x2: left + maxBarW, y2: dimY + 5 }));
       gPayDim.appendChild(el('text', {
-        x: xPay + wPay / 2, y: dimY + 18, 'text-anchor': 'middle', 'font-size': 11, class: 'mono'
-      }, `${calc.payloadBytes} B voice (${(calc.payloadBytes * 8 * calc.pps / 1000).toFixed(0)} kbps payload)`));
+        x: wPay < 220 ? left + maxBarW : xPay + wPay / 2,
+        y: dimY + 18,
+        'text-anchor': wPay < 220 ? 'end' : 'middle',
+        'font-size': 11, class: 'mono'
+      }, `${calc.payloadBytes} B voice (${(calc.payloadBytes * 8 * calc.pps / 1000).toFixed(0)} kbps raw audio)`));
       rulerDims.appendChild(gPayDim);
     };
 
@@ -339,7 +351,7 @@
         state.passed = true;
         window.SocraticTutor?.recordLabPass(
           MODULE_ID,
-          'Compared G.711 at 10 ms (96 kbps, 33.3% hdr) vs 20 ms (80 kbps, 20.0% hdr) and verified 8 kHz Nyquist-safe sampling'
+          'Compared G.711 at 10 ms (96 kbps, 33.3% envelope) vs 20 ms (80 kbps, 20.0% envelope) and verified 8 kHz Nyquist-safe sampling'
         );
       }
 
@@ -350,10 +362,10 @@
       srBtns.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.sr) === state.sampleRate)));
       ptimeBtns.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.ptime) === state.ptime)));
 
-      document.getElementById('lab0-kpi-pps').textContent = `${pps} pps`;
-      document.getElementById('lab0-kpi-pps-sub').textContent = `${state.ptime} ms framing`;
+      document.getElementById('lab0-kpi-pps').textContent = `${pps} / sec`;
+      document.getElementById('lab0-kpi-pps-sub').textContent = `${state.ptime} ms slice`;
       document.getElementById('lab0-kpi-pay').textContent = `${payloadBytes} B`;
-      document.getElementById('lab0-kpi-pay-sub').textContent = '+ 40 B fixed hdr';
+      document.getElementById('lab0-kpi-pay-sub').textContent = '+ 40 B envelope';
 
       const ohEl = document.getElementById('lab0-kpi-oh');
       ohEl.textContent = `${overheadPct.toFixed(1)}%`;
@@ -361,29 +373,29 @@
       document.getElementById('lab0-kpi-oh-sub').textContent = `40 / ${totalBytes} B`;
 
       document.getElementById('lab0-kpi-wire').textContent = `${wireKbps.toFixed(1)} kbps`;
-      document.getElementById('lab0-kpi-wire-sub').textContent = `codec ${codec.kbps} kbps`;
+      document.getElementById('lab0-kpi-wire-sub').textContent = `voice ${codec.kbps} kbps`;
 
       const nyqEl = document.getElementById('lab0-kpi-nyq');
-      nyqEl.textContent = isAliased ? 'Aliased' : 'Safe';
+      nyqEl.textContent = isAliased ? 'Distorted' : 'Clean';
       nyqEl.className = `kpi-val ${isAliased ? 'is-risk' : 'is-ok'}`;
-      document.getElementById('lab0-kpi-nyq-sub').textContent = `f_s/2 = ${nyquist.toLocaleString()} Hz`;
+      document.getElementById('lab0-kpi-nyq-sub').textContent = `Limit ${nyquist.toLocaleString()} Hz`;
 
       const q = Q850_MAP[state.q850] || Q850_MAP['16'];
-      q850Wire.textContent = `# ISUP: ${q.isup} -> SIP: ${q.sip}\n${q.header}`;
+      q850Wire.textContent = `# Old network (ISUP): ${q.isup} -> Internet (SIP): ${q.sip}\n${q.header}`;
 
       const nyqNote = isAliased
-        ? `Aliasing: ${state.toneHz} Hz exceeds the ${nyquist} Hz Nyquist limit and folds into ${Math.round(reconHz)} Hz. Raise sample rate to at least 8 kHz.`
-        : `Nyquist safe (${state.sampleRate.toLocaleString()} Hz > 2 × ${state.toneHz.toLocaleString()} Hz).`;
-      readout.innerHTML = `<strong>Packet math:</strong> ${codec.name} at <code>${state.ptime} ms</code> sends <code>${payloadBytes} B</code> voice + <code>40 B</code> headers (<code>${totalBytes} B</code> × <code>${pps} pps</code> = <strong>${wireKbps.toFixed(1)} kbps</strong> L3, <strong>${overheadPct.toFixed(1)}%</strong> overhead). ${nyqNote} <strong>Q.850 cause ${q.cause}:</strong> ${q.meaning}`;
+        ? `Too few snapshots: ${state.toneHz} Hz is higher than half the sample rate (${nyquist} Hz), so it folds into a fake ${Math.round(reconHz)} Hz tone (aliasing). Raise the sample rate to at least 8 kHz.`
+        : `Clean capture: ${state.sampleRate.toLocaleString()} snapshots/sec is more than twice the ${state.toneHz.toLocaleString()} Hz voice tone (Nyquist safe).`;
+      readout.innerHTML = `<strong>What you are seeing:</strong> ${codec.name} with <code>${state.ptime} ms</code> slices sends <code>${payloadBytes} B</code> of voice inside a <code>40 B</code> envelope (<code>${totalBytes} B</code> × <code>${pps} packets/sec</code> = <strong>${wireKbps.toFixed(1)} kbps</strong> total, <strong>${overheadPct.toFixed(1)}%</strong> header tax). ${nyqNote} <strong>Hangup cause ${q.cause}:</strong> ${q.meaning}`;
 
       badgeEl.innerHTML = state.passed
         ? '<span class="chip" data-st="ok">Lab verified</span>'
         : '<span class="chip" data-st="info">In progress</span>';
 
       milestonesEl.innerHTML = [
-        `<span class="chip" data-st="${state.seen10ms ? 'ok' : 'info'}">1. G.711 at 10 ms (96 kbps, 33.3%)</span>`,
-        `<span class="chip" data-st="${state.seen20ms ? 'ok' : 'info'}">2. G.711 at 20 ms (80 kbps, 20.0%)</span>`,
-        `<span class="chip" data-st="${state.verified8k ? 'ok' : 'info'}">3. Verify 8 kHz Nyquist-safe</span>`
+        `<span class="chip" data-st="${state.seen10ms ? 'ok' : 'info'}">1. Check G.711 at 10 ms (96 kbps, 33.3%)</span>`,
+        `<span class="chip" data-st="${state.seen20ms ? 'ok' : 'info'}">2. Check G.711 at 20 ms (80 kbps, 20.0%)</span>`,
+        `<span class="chip" data-st="${state.verified8k ? 'ok' : 'info'}">3. Confirm 8 kHz clean capture</span>`
       ].join('');
 
       renderWave();

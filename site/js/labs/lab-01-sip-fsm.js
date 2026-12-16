@@ -1,4 +1,4 @@
-/* Lab 01 — SIP Call Ladder Wire Sync + 32-Second Drop & RFC 3261 Timer FSM Simulator
+/* Lab 01 — SIP Call Ladder Wire Sync + 32-Second Drop & RFC 3261 Timer Simulator
  * Pure local JS; no external dependencies.
  * Verifies Module 01 labChallenge:
  *   Reproduce the 32.0 s Timer G/H drop via broken Contact IP, then repair ACK routing
@@ -25,23 +25,23 @@
 
     const blocks = [...deck.querySelectorAll('[data-wire-step]')];
     const titles = [
-      'Step 1 · REGISTER (no auth)',
-      'Step 2 · 401 Unauthorized (Digest challenge)',
-      'Step 3 · REGISTER (Digest authorization)',
-      'Step 4 · 200 OK (AoR -> Contact bound)',
-      'Step 5 · INVITE (proxy pushes Via and Record-Route)',
-      'Step 6 · 100 Trying (hop-by-hop, stops Timer A)',
-      'Step 7 · 180 Ringing (Bob adds To;tag -> early dialog)',
+      'Step 1 · REGISTER (check in without password)',
+      'Step 2 · 401 Unauthorized (one-time Digest challenge)',
+      'Step 3 · REGISTER (hashed password proof)',
+      'Step 4 · 200 OK (phonebook binding saved)',
+      'Step 5 · INVITE (switchboard pushes Via and Record-Route)',
+      'Step 6 · 100 Trying (receipt from proxy, stops Timer A)',
+      'Step 7 · 180 Ringing (Bob adds To;tag -> early call)',
       'Step 8 · 200 OK (returns via Via; carries Bob Contact)',
-      'Step 9 · 2xx ACK (new branch; routes via Route + Contact)',
-      'Step 10 · BYE (same dialog, incremented CSeq)'
+      'Step 9 · ACK to 200 OK (new branch; routes via Route + Contact)',
+      'Step 10 · BYE (same call dialog, CSeq increments to 2)'
     ];
 
     const sync = (idx) => {
       blocks.forEach((pre, i) => {
         pre.hidden = i !== idx;
       });
-      if (label) label.textContent = `Raw wire packet · ${titles[idx] || `Step ${idx + 1}`}`;
+      if (label) label.textContent = `Raw SIP message · ${titles[idx] || `Step ${idx + 1}`}`;
     };
 
     stepper.addEventListener('ve:step', (e) => {
@@ -78,7 +78,7 @@
         n += 1;
       }
     } else {
-      ticks.push({ t: 2.0, label: 'TCP SYN to 192.168.1.50 hangs', kind: 'warn' });
+      ticks.push({ t: 2.0, label: 'TCP connect to 192.168.1.50 stalls', kind: 'warn' });
     }
     ticks.push({ t: 32.0, label: 'Timer H: BYE (no ACK)', kind: 'fatal' });
     return ticks;
@@ -143,13 +143,15 @@
           ticks,
           activeTimer: state.transport === 'udp' ? 'Timer A -> B' : 'Timer B (TCP)',
           retries: state.transport === 'udp' ? ticks.length - 2 : 0,
-          dialogState: 'Terminated',
-          dialogSub: 'No 100 or 200 received',
+          dialogState: 'Timed out',
+          dialogSub: 'No 100 or 200 reply',
           outcome: '408 at 32.0 s',
           outcomeClass: 'is-risk',
           ackTarget: 'none',
           ackFails: true,
-          failReason: 'No 100 Trying arrived to stop Timer A; INVITE retried (0.5, 1, 2, 4, 8, 16 s) until Timer B fired 408 Request Timeout at 32.0 s.'
+          failReason: state.transport === 'tcp'
+            ? 'Over TCP, Alice sends INVITE once (TCP handles reliable hop delivery, so UDP Timer A does not run), but because the switchboard never replies with 100 Trying, Timer B still expires at 32.0 s with 408 Request Timeout.'
+            : 'Alice never got a 100 Trying receipt to stop Timer A, so her phone retried INVITE over UDP (0.5, 1, 2, 4, 8, 16 s) until Timer B gave up with 408 Request Timeout at 32.0 s.'
         };
       }
 
@@ -161,8 +163,8 @@
       if (ackBlocked) {
         const ticks = buildTimerGSchedule(state.transport);
         const failDetail = state.contactPrivate
-          ? `200 OK reached Alice along Via, so RTP audio plays. Alice sent ACK straight to Bob's private Contact (${bobContactUri}) because Record-Route was missing. ${state.transport === 'tcp' ? 'Over TCP, SYN to 192.168.1.50 still fails, and ' : 'Bob resends 200 OK on Timer G (0.5, 1, 2, 4, 4... s) until '}Timer H expires at 32.0 s and Bob sends BYE.`
-          : `Proxy stripped Record-Route, so Alice sent ACK straight to Bob's firewalled IP (${bobContactUri}). The firewall drops unsolicited SIP and Bob tears down the call at Timer H (32.0 s).`;
+          ? `Bob's 200 OK followed the Via breadcrumbs back to Alice, so voice audio starts playing normally. Because the switchboard omitted Record-Route, Alice mailed her ACK straight to Bob's private Wi-Fi Contact (${bobContactUri}). ${state.transport === 'tcp' ? 'Switching to TCP does not help — the TCP connection to 192.168.1.50 still stalls, and ' : 'Bob keeps resending 200 OK on Timer G (0.5, 1, 2, 4, 4... s) until '}Timer H runs out at 32.0 s and Bob hangs up with BYE.`
+          : `The switchboard stripped Record-Route, so Alice sent ACK straight to Bob's firewalled IP (${bobContactUri}). The firewall drops unsolicited SIP messages and Bob's phone hangs up when Timer H expires at 32.0 s.`;
         return {
           mode: 'drop-32',
           ok: false,
@@ -170,7 +172,7 @@
           activeTimer: state.transport === 'udp' ? 'Timer G -> H' : 'Timer H (TCP)',
           retries: state.transport === 'udp' ? ticks.length - 2 : 0,
           dialogState: 'Dropped at 32 s',
-          dialogSub: 'Missing 2xx ACK',
+          dialogSub: 'ACK never reached Bob',
           outcome: 'BYE at 32.0 s',
           outcomeClass: 'is-risk',
           ackTarget: bobContactUri,
@@ -191,14 +193,14 @@
         activeTimer: 'Cleared',
         retries: 0,
         dialogState: 'Confirmed',
-        dialogSub: state.recordRoute ? 'Routed via proxy Route' : 'Direct public Contact',
-        outcome: 'Connected',
+        dialogSub: state.recordRoute ? 'Routed via switchboard' : 'Direct public Contact',
+        outcome: 'Stays connected',
         outcomeClass: 'is-ok',
         ackTarget: bobContactUri,
         ackFails: false,
         failReason: state.recordRoute
-          ? '200 OK returned along Via with Record-Route: <sip:proxy.pbx.local;lr>. Alice sent ACK through the proxy Route set, and the proxy forwarded ACK to Bob and stopped Timer G/H.'
-          : `200 OK returned along Via with Bob's public Contact (${bobContactUri}). Alice sent ACK straight to Bob, confirming the dialog at 0.5 s.`
+          ? 'Bob\'s 200 OK returned along the Via breadcrumbs with Record-Route: <sip:proxy.pbx.local;lr>. Alice mailed ACK back through the switchboard, which delivered it to Bob and stopped Timer G/H.'
+          : `Bob's 200 OK returned along Via with his real public Contact (${bobContactUri}). Alice delivered ACK directly to Bob at 0.5 s and the call stays up.`
       };
     };
 
@@ -219,17 +221,17 @@
 
       const drawNode = (cx, title, sub, cls = 've-n') => {
         const g = el('g', { class: cls });
-        g.appendChild(el('rect', { class: 'box', x: cx - 84, y: 12, width: 168, height: 42, rx: 5 }));
+        g.appendChild(el('rect', { class: 'box', x: cx - 88, y: 12, width: 176, height: 42, rx: 5 }));
         g.appendChild(el('text', { x: cx, y: 30, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 500 }, title));
         g.appendChild(el('text', { x: cx, y: 45, 'text-anchor': 'middle', 'font-size': 10, class: 'mono dim' }, sub));
         svg.appendChild(g);
       };
 
-      drawNode(xA, 'Alice (UAC)', '198.51.100.12:5060');
-      drawNode(xP, 'SIP proxy', state.recordRoute ? 'Record-Route: on' : 'Record-Route: off', state.recordRoute ? 've-n is-ok' : 've-n is-dashed');
+      drawNode(xA, "Alice's phone", '198.51.100.12:5060');
+      drawNode(xP, 'Switchboard (proxy)', state.recordRoute ? 'Record-Route: on' : 'Record-Route: off', state.recordRoute ? 've-n is-ok' : 've-n is-dashed');
       drawNode(
         xB,
-        'Bob (UAS)',
+        "Bob's phone",
         state.contactPrivate ? 'Contact: 192.168.1.50' : 'Contact: 203.0.113.44',
         state.contactPrivate ? 've-n is-risk' : 've-n'
       );
@@ -253,7 +255,7 @@
           style: 'color:var(--risk)'
         }));
         svg.appendChild(el('text', { x: xA + 110, y: 117, 'font-size': 15, 'font-weight': 500, fill: 'var(--risk)' }, '✕'));
-        svg.appendChild(el('text', { x: (xA + xP) / 2, y: 105, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: 'var(--risk)' }, '100 Trying dropped -> Timer A retries INVITE'));
+        svg.appendChild(el('text', { x: (xA + xP) / 2, y: 105, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: 'var(--risk)' }, state.transport === 'tcp' ? '100 Trying lost -> waits on Timer B (no UDP retries)' : '100 Trying lost -> Timer A retries INVITE'));
       } else {
         svg.appendChild(el('path', {
           class: 've-e is-sig is-info', d: `M ${xP} 80 L ${xB - 6} 80`,
@@ -269,7 +271,7 @@
           class: 've-e is-sig is-ok', d: `M ${xP} 114 L ${xA + 6} 114`,
           style: 'color:var(--ok)', 'marker-end': 'url(#lab1-ah)'
         }));
-        svg.appendChild(el('text', { x: xP, y: 106, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: 'var(--ok)' }, '200 OK + SDP returns via Via stack (RTP starts)'));
+        svg.appendChild(el('text', { x: xP, y: 106, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: 'var(--ok)' }, '200 OK returns along Via breadcrumbs (voice audio starts)'));
 
         if (res.ackFails) {
           svg.appendChild(el('path', {
@@ -290,7 +292,7 @@
             }));
             svg.appendChild(el('text', {
               x: xP, y: 178, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', 'font-weight': 500, fill: 'var(--risk)'
-            }, 't = 32.0 s · Timer H expires -> Bob sends BYE (call drops)'));
+            }, 't = 32.0 s · Timer H expires -> Bob hangs up with BYE'));
           }
         } else {
           if (state.recordRoute) {
@@ -302,19 +304,19 @@
               class: 've-e is-sig is-ok', d: `M ${xP} 152 L ${xB - 6} 152`,
               style: 'color:var(--ok)', 'marker-end': 'url(#lab1-ah)'
             }));
-            svg.appendChild(el('text', { x: xP, y: 144, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', 'font-weight': 500, fill: 'var(--ok)' }, 'ACK follows Route: proxy.pbx.local -> Bob (dialog confirmed)'));
+            svg.appendChild(el('text', { x: xP, y: 144, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', 'font-weight': 500, fill: 'var(--ok)' }, 'ACK follows Route through switchboard -> Bob (call confirmed)'));
           } else {
             svg.appendChild(el('path', {
               class: 've-e is-sig is-ok', d: `M ${xA} 152 L ${xB - 6} 152`,
               style: 'color:var(--ok)', 'marker-end': 'url(#lab1-ah)'
             }));
-            svg.appendChild(el('text', { x: xP, y: 144, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', 'font-weight': 500, fill: 'var(--ok)' }, `ACK reaches Bob directly at ${res.ackTarget} (dialog confirmed)`));
+            svg.appendChild(el('text', { x: xP, y: 144, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', 'font-weight': 500, fill: 'var(--ok)' }, `ACK reaches Bob directly at ${res.ackTarget} (call confirmed)`));
           }
           svg.appendChild(el('path', {
             class: 've-e is-ok', d: `M ${xA + 6} 182 L ${xB - 6} 182`,
             style: 'color:var(--ok)', 'marker-end': 'url(#lab1-ah)', 'marker-start': 'url(#lab1-ah)'
           }));
-          svg.appendChild(el('text', { x: xP, y: 176, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', fill: 'var(--ok)' }, 'Two-way RTP audio stays up past 32 s'));
+          svg.appendChild(el('text', { x: xP, y: 176, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', fill: 'var(--ok)' }, 'Two-way voice audio stays up past 32 s'));
         }
       }
 
@@ -322,6 +324,11 @@
       const tlRight = 864;
       const tlW = tlRight - tlLeft;
       const tlY = 266;
+      const isZoomedHealthy = res.mode === 'healthy';
+      const maxSec = isZoomedHealthy ? 1.0 : 32.0;
+      const axisTicks = isZoomedHealthy
+        ? [0, 0.2, 0.4, 0.6, 0.8, 1.0]
+        : [0, 4, 8, 12, 16, 20, 24, 28, 32];
 
       svg.appendChild(el('rect', {
         x: 20, y: 212, width: 880, height: 106, rx: 6,
@@ -329,32 +336,39 @@
       }));
       svg.appendChild(el('text', {
         x: 34, y: 232, 'font-size': 11, class: 'mono', 'font-weight': 500
-      }, `RFC 3261 retransmission timeline (${res.activeTimer}) · 0.0 s to 32.0 s (64 × T1)`));
+      }, isZoomedHealthy
+        ? `Call setup clock (${res.activeTimer}) · 0.0 s to 1.0 s (zoomed in)`
+        : `Retry clock (${res.activeTimer}) · 0.0 s to 32.0 s (64 × T1)`));
 
       const dimG = el('g', { class: res.ok ? 've-dim' : 've-dim is-key' });
       dimG.appendChild(el('line', { x1: tlLeft, y1: tlY, x2: tlRight, y2: tlY }));
-      [0, 4, 8, 12, 16, 20, 24, 28, 32].forEach((sec) => {
-        const x = tlLeft + (sec / 32) * tlW;
+      axisTicks.forEach((sec) => {
+        const x = tlLeft + (sec / maxSec) * tlW;
         dimG.appendChild(el('line', { x1: x, y1: tlY - 5, x2: x, y2: tlY + 5 }));
-        dimG.appendChild(el('text', { x, y: tlY + 20, 'text-anchor': 'middle', 'font-size': 10, class: 'mono dim' }, `${sec}s`));
+        dimG.appendChild(el('text', { x, y: tlY + 20, 'text-anchor': 'middle', 'font-size': 10, class: 'mono dim' }, isZoomedHealthy ? `${sec.toFixed(1)}s` : `${sec}s`));
       });
       svg.appendChild(dimG);
 
       const visibleTicks = res.ticks.slice(0, Math.min(shownIdx + 1, res.ticks.length));
+      const hasFatalVisible = visibleTicks.some((t) => t.kind === 'fatal');
+      let lastLabelX = -Infinity;
       visibleTicks.forEach((tk, i) => {
-        const x = tlLeft + (tk.t / 32) * tlW;
+        const x = tlLeft + (tk.t / maxSec) * tlW;
         const color = tk.kind === 'fatal' ? 'var(--risk)' : tk.kind === 'ok' ? 'var(--ok)' : tk.kind === 'warn' ? 'var(--warn)' : 'var(--accent)';
         svg.appendChild(el('line', { x1: x, y1: tlY - 16, x2: x, y2: tlY, stroke: color, 'stroke-width': 2 }));
         svg.appendChild(el('circle', { cx: x, cy: tlY, r: tk.kind === 'fatal' ? 5.5 : 4, fill: color }));
-        const showLabel = tk.kind === 'fatal' || i === 0 || i === visibleTicks.length - 1 || (res.ticks.length <= 5) || tk.t === 3.5 || tk.t === 15.5;
-        if (showLabel) {
-          const anchor = tk.t > 28 ? 'end' : tk.t < 2 ? 'start' : 'middle';
-          const yOff = i % 2 === 1 && tk.t < 28 ? tlY - 22 : tlY - 19;
+        const isLast = i === visibleTicks.length - 1;
+        const wantLabel = tk.kind === 'fatal' || i === 0 || isLast || (res.ticks.length <= 5) || tk.t === 3.5 || tk.t === 15.5;
+        const clearOfFatal = tk.kind === 'fatal' || !hasFatalVisible || x < tlRight - 155;
+        const clearOfPrev = tk.kind === 'fatal' || (x - lastLabelX >= 40);
+        if (wantLabel && clearOfFatal && clearOfPrev) {
+          const anchor = tk.kind === 'fatal' || x > tlRight - 30 ? 'end' : x < tlLeft + 20 ? 'start' : 'middle';
           svg.appendChild(el('text', {
-            x, y: tk.kind === 'fatal' ? tlY - 22 : yOff,
+            x, y: tlY - 21,
             'text-anchor': anchor, 'font-size': 10, class: 'mono', 'font-weight': tk.kind === 'fatal' ? 500 : 400,
             fill: color
           }, `${tk.t.toFixed(1)}s ${tk.kind === 'fatal' ? tk.label : ''}`.trim()));
+          lastLabelX = x;
         }
       });
 
@@ -379,7 +393,7 @@
         state.passed = true;
         window.SocraticTutor?.recordLabPass(
           MODULE_ID,
-          'Reproduced the 32.0 s Timer G/H drop from a broken Contact IP and restored ACK routing'
+          'Reproduced the 32.0 s Timer G/H drop from a private Contact IP and repaired ACK routing'
         );
       }
 
@@ -398,28 +412,30 @@
       document.getElementById('lab1-kpi-state-sub').textContent = res.dialogSub;
       document.getElementById('lab1-kpi-timer').textContent = res.activeTimer;
       document.getElementById('lab1-kpi-retries').textContent = String(res.retries);
-      document.getElementById('lab1-kpi-retries-sub').textContent = state.transport === 'udp' ? 'UDP retries (T1=0.5s)' : 'TCP hop reliable';
+      document.getElementById('lab1-kpi-retries-sub').textContent = state.transport === 'udp' ? 'UDP retries (T1=0.5s)' : 'No UDP retries (TCP)';
       const outEl = document.getElementById('lab1-kpi-outcome');
       outEl.textContent = res.outcome;
       outEl.className = `kpi-val ${res.outcomeClass}`;
       document.getElementById('lab1-kpi-outcome-sub').textContent = `t = ${latestTick.t.toFixed(1)} s`;
 
       const bobContact = state.contactPrivate ? 'sip:bob@192.168.1.50:5060' : 'sip:bob@203.0.113.44:5060';
-      const rrLine = state.recordRoute ? 'Record-Route: <sip:proxy.pbx.local;lr>\n' : '# Record-Route omitted by proxy\n';
-      const routeLine = state.recordRoute ? 'Route: <sip:proxy.pbx.local;lr>\n' : '# No Route header — Alice sends ACK straight to Contact IP\n';
+      const rrLine = state.recordRoute ? 'Record-Route: <sip:proxy.pbx.local;lr>\n' : '# Switchboard left out Record-Route\n';
+      const routeLine = state.recordRoute ? 'Route: <sip:proxy.pbx.local;lr>\n' : '# No Route header — Alice sends ACK straight to Bob Contact\n';
       wireCode.textContent = res.mode === 'drop-100'
-        ? `# Alice INVITE over ${state.transport.toUpperCase()} — 100 Trying lost\nINVITE sip:bob@pbx.local SIP/2.0\nVia: SIP/2.0/${state.transport.toUpperCase()} 198.51.100.12:5060;branch=z9hG4bK-inv-1\n# Retries at 0.5s, 1.5s, 3.5s, 7.5s, 15.5s, 31.5s -> Timer B (32.0s) = 408 Request Timeout`
-        : `# Bob -> Alice (returns via Via stack)\nSIP/2.0 200 OK\nVia: SIP/2.0/${state.transport.toUpperCase()} 198.51.100.12:5060;branch=z9hG4bK-inv-1\n${rrLine}Contact: <${bobContact}>\n\n# Alice end-to-end 2xx ACK (new branch)\nACK ${bobContact} SIP/2.0\nVia: SIP/2.0/${state.transport.toUpperCase()} 198.51.100.12:5060;branch=z9hG4bK-ack-2\n${routeLine}CSeq: 1 ACK   # ${res.ackFails ? 'unreachable -> Bob sends BYE at 32.0 s' : 'delivered -> dialog confirmed'}`;
+        ? (state.transport === 'tcp'
+          ? '# Alice sends INVITE once over TCP — 100 Trying never arrives\nINVITE sip:bob@pbx.local SIP/2.0\nVia: SIP/2.0/TCP 198.51.100.12:5060;branch=z9hG4bK-inv-1\n# No UDP Timer A retries; Timer B still expires at 32.0 s -> 408 Request Timeout'
+          : '# Alice sends INVITE over UDP — 100 Trying lost\nINVITE sip:bob@pbx.local SIP/2.0\nVia: SIP/2.0/UDP 198.51.100.12:5060;branch=z9hG4bK-inv-1\n# Timer A retries at 0.5s, 1.5s, 3.5s, 7.5s, 15.5s, 31.5s -> Timer B (32.0s) = 408 Request Timeout')
+        : `# Bob -> Alice (returns cleanly along Via breadcrumbs)\nSIP/2.0 200 OK\nVia: SIP/2.0/${state.transport.toUpperCase()} 198.51.100.12:5060;branch=z9hG4bK-inv-1\n${rrLine}Contact: <${bobContact}>\n\n# Alice answer confirmation (new branch)\nACK ${bobContact} SIP/2.0\nVia: SIP/2.0/${state.transport.toUpperCase()} 198.51.100.12:5060;branch=z9hG4bK-ack-2\n${routeLine}CSeq: 1 ACK   # ${res.ackFails ? 'unreachable -> Bob hangs up at 32.0 s' : 'delivered -> call stays connected'}`;
 
-      readout.innerHTML = `<strong>FSM diagnosis:</strong> ${res.failReason}`;
+      readout.innerHTML = `<strong>What happened:</strong> ${res.failReason}`;
 
       badgeEl.innerHTML = state.passed
         ? '<span class="chip" data-st="ok">Lab verified</span>'
         : '<span class="chip" data-st="info">In progress</span>';
 
       milestonesEl.innerHTML = [
-        `<span class="chip" data-st="${state.reproduced32s ? 'ok' : 'info'}">1. Reproduce 32.0 s drop (private Contact IP)</span>`,
-        `<span class="chip" data-st="${state.repairedAfterDrop ? 'ok' : 'info'}">2. Repair ACK (valid Contact or Record-Route)</span>`
+        `<span class="chip" data-st="${state.reproduced32s ? 'ok' : 'info'}">1. Trigger 32.0 s drop (private Contact IP)</span>`,
+        `<span class="chip" data-st="${state.repairedAfterDrop ? 'ok' : 'info'}">2. Fix ACK route (valid Contact or Record-Route)</span>`
       ].join('');
 
       renderSvg(res, clampedIdx);

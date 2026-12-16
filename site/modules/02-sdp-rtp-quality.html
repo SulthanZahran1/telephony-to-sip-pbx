@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Module 02 · SDP, RTP, and quality — Telephony to SIP PBX</title>
-  <meta name="description" content="RFC 3264 SDP negotiation, RFC 3550 12-byte RTP header and jitter estimator, jitter buffers, ITU-T G.114 and G.107 MOS/R-factor, and RFC 4733 DTMF." />
+  <title>Module 02 · How your voice stays smooth over a bumpy internet — Telephony to SIP PBX</title>
+  <meta name="description" content="How phones pick an audio format (SDP), stream 50 numbered voice packets per second (RTP), smooth out bumpy internet timing with a jitter buffer, and send keypad presses cleanly (DTMF)." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500&display=swap" rel="stylesheet" />
@@ -34,9 +34,9 @@
   <nav class="ve-toc" aria-label="Module 02 sections">
     <div class="ve-toc-inner">
       <div class="ve-toc-links">
-        <a href="#answer">Media plane</a>
-        <a href="#rtp-header">12-byte RTP header</a>
-        <a href="#sdp-dtmf">SDP and DTMF</a>
+        <a href="#answer">Big picture</a>
+        <a href="#rtp-header">Voice packets (RTP)</a>
+        <a href="#sdp-dtmf">Audio menu and keypad</a>
         <a href="#lab">Lab 02</a>
         <a href="#checks">Checks</a>
       </div>
@@ -46,51 +46,58 @@
 
   <main class="page-shell">
     <header id="answer">
-      <div class="eyebrow">Module 02 · SDP, RTP, and quality · RFC 3264, 3550, 4733, ITU-T G.107 / G.114</div>
-      <h1>How <span class="num">RTP</span> keeps speech smooth under jitter</h1>
+      <div class="eyebrow">Part 1 · Module 02</div>
+      <h1>How your voice stays smooth over a <span class="num">bumpy internet</span></h1>
       <p class="lead">
-        SDP picks codecs and UDP ports inside SIP; RTP streams <strong>50 packets/s</strong>. The receiver's <strong>jitter buffer</strong> trades delay for smooth playout within 150&nbsp;ms.
+        Once someone picks up, call setup steps aside and your voice flies out as 50 small internet packets (UDP) every second. Here is how both phones agree on an audio format, smooth out bumpy internet timing, and send keypad button presses cleanly.
       </p>
       <div class="meta-line">
-        <span>RFC 3264 · RFC 3550 · RFC 4733 · ITU-T G.107 &amp; G.114</span>
+        <span>Standards: RFC 3264 (SDP) · RFC 3550 (RTP) · RFC 4733 (DTMF) · ITU-T G.107 / G.114 (voice score &amp; delay)</span>
         <span>Python lab: <code>make lab-03</code></span>
       </div>
     </header>
 
     <section id="rtp-header" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">01 · Binary framing</span>
-        <h2>Every 20&nbsp;ms voice frame travels behind a 12-byte RFC 3550 RTP header</h2>
+        <span class="sec-label">01 · Voice packets (RTP)</span>
+        <h2>Fifty numbered voice postcards a second — and why voice never uses TCP</h2>
       </div>
 
       <div class="reading-grid">
         <div class="prose">
           <p>
-            RTP uses <strong>UDP, never TCP</strong>. TCP head-of-line blocking stalls speech for 150–300&nbsp;ms to resend one lost frame. VoIP drops missing 20&nbsp;ms frames and masks gaps with <strong>PLC</strong>.
+            Live conversation cannot pause to wait for lost mail. Web pages use <strong>TCP</strong>, which halts delivery whenever a single packet drops so it can ask for a re-send. If a phone call ran on TCP, one dropped Wi-Fi packet would freeze the conversation for <code>150–300&nbsp;ms</code>. Instead, internet calls stream <strong>50 numbered voice postcards per second</strong> over <strong>UDP</strong> using <strong>RTP</strong> (Real-time Transport Protocol). If one 20&nbsp;ms postcard vanishes, the phone skips it and smoothly blends across the tiny gap (Packet Loss Concealment, <strong>PLC</strong>) — or, with modern formats like Opus, recovers the missing slice from a tiny backup copy tucked into the next packet (<strong>Forward Error Correction, FEC</strong>) — rather than stalling the call.
           </p>
           <p>
-            Click any field in the <span class="term" data-ref="rtp-header">12-byte RTP header</span>, then trigger <strong>1&nbsp;s DTX silence</strong>: <code>Sequence</code> increments <code>+1</code> while <code>Timestamp</code> jumps <code>+8000</code> with <code>M=1</code>.
+            Every 20&nbsp;ms slice of speech wears a compact <span class="term" data-ref="rtp-header">12-byte stamp (the RFC 3550 RTP header)</span>. During quiet pauses, phones detect silence (<strong>Voice Activity Detection, VAD</strong>) and stop mailing empty packets (<strong>Discontinuous Transmission, DTX</strong>). Two counters on that stamp work together across those pauses:
           </p>
+          <ul>
+            <li><strong>Packet counter (<code>Sequence number</code>):</strong> Always ticks up by <code>+1</code> per packet sent — even after a silent pause — so the receiver never mistakes silence for lost packets.</li>
+            <li><strong>Audio clock (<code>Timestamp</code>):</strong> Counts real elapsed sound snapshots (<code>+160</code> per 20&nbsp;ms at 8&nbsp;kHz). After 1 second of silence, <code>Sequence</code> ticks <code>+1</code>, <code>Timestamp</code> leaps <code>+8,000</code>, and the <strong>Marker bit (<code>M=1</code>)</strong> tells the listener "new sentence starting."</li>
+          </ul>
         </div>
         <aside class="margin-note">
-          <span class="mn-title">G.722 clock quirk</span>
-          G.722 samples at <code>16,000&nbsp;Hz</code>, but RFC 3551 froze its RTP clock at <code>8,000&nbsp;Hz</code>. Opus always uses <code>48,000&nbsp;Hz</code> (+960 per 20&nbsp;ms).
+          <span class="mn-title">Two codec clock quirks</span>
+          Classic G.711 ticks at <code>8,000&nbsp;Hz</code> (<code>+160</code> per 20&nbsp;ms). Wideband <strong>G.722</strong> samples speech at <code>16,000&nbsp;Hz</code>, yet a historical typo in RFC 3551 froze its RTP clock at <code>8,000&nbsp;Hz</code>. Modern <strong>Opus</strong> always ticks at <code>48,000&nbsp;Hz</code> (<code>+960</code> per 20&nbsp;ms).
         </aside>
       </div>
 
       <figure class="ve-figure" id="m2-rtp-inspector" aria-label="Interactive 12-byte RFC 3550 RTP header bit ruler">
         <div class="ve-frame">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">RFC 3550 fixed 12-byte RTP header (bits 0–31 &times; 3 rows)</span>
+            <span class="ve-frame-title">Inside the 12-byte voice postcard stamp (RFC 3550 RTP header)</span>
             <span class="ve-frame-meta" id="m2-rtp-pkt-meta">Packet #1 · 8 kHz G.711 (20 ms) · Normal speech</span>
           </div>
+          <p style="margin:0;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--surface);font-size:var(--t-small);line-height:1.5;color:var(--text-dim);">
+            <strong>Try this:</strong> Click <code>Send 20 ms packet</code> twice and watch <code>Sequence</code> add <code>+1</code> while <code>Timestamp</code> adds <code>+160</code>. Then click <code>1 s quiet pause &rarr; speak again</code> and notice <code>Sequence</code> still adds only <code>+1</code> while <code>Timestamp</code> jumps <code>+8000</code> and <code>M</code> flips to <code>1</code>. Click any box to read what it does.
+          </p>
           <div class="ve-stage">
-            <svg id="m2-rtp-svg" viewBox="0 0 960 225" role="img" aria-label="Interactive 32-bit wide RFC 3550 RTP header showing V, P, X, CC, M, PT, Sequence Number, Timestamp, and SSRC fields" data-ref="rtp-header"></svg>
+            <svg id="m2-rtp-svg" viewBox="0 0 960 225" role="img" aria-label="Interactive 32-bit wide RFC 3550 RTP header showing Version, Padding, Extension, CSRC count, Marker, Payload Type, Sequence Number, Timestamp, and SSRC fields" data-ref="rtp-header"></svg>
           </div>
           <div class="lab-panel">
             <div class="btn-row">
-              <button type="button" class="btn" id="m2-btn-next-pkt">Send 20 ms packet (+1 Seq, +160 TS)</button>
-              <button type="button" class="btn-primary" id="m2-btn-dtx">1 s DTX silence &rarr; talk-spurt (+1 Seq, +8000 TS, M=1)</button>
+              <button type="button" class="btn" id="m2-btn-next-pkt">Send 20 ms packet (+1 Sequence, +160 Timestamp)</button>
+              <button type="button" class="btn-primary" id="m2-btn-dtx">1 s quiet pause &rarr; speak again (+1 Sequence, +8000 Timestamp, M=1)</button>
               <button type="button" class="btn" id="m2-btn-reset-rtp">Reset</button>
             </div>
             <div class="lab-readout" id="m2-rtp-detail"></div>
@@ -99,7 +106,7 @@
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            <span class="term" data-ref="rtp-header">RFC 3550</span> <code>Sequence</code> counts sent packets; <code>Timestamp</code> tracks the sample clock across silence
+            In <span class="term" data-ref="rtp-header">RTP (RFC 3550)</span>, <code>Sequence</code> counts sent postcards while <code>Timestamp</code> tracks the real audio clock across quiet pauses
           </span>
         </figcaption>
       </figure>
@@ -107,39 +114,42 @@
 
     <section id="sdp-dtmf" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">02 · SDP and DTMF</span>
-        <h2>SDP intersects codecs and RFC 4733 DTMF, or rejects with 488</h2>
+        <span class="sec-label">02 · Audio menu and keypad</span>
+        <h2>The menu card inside the invite (SDP) and clean keypad presses (DTMF)</h2>
       </div>
 
       <div class="reading-grid">
         <div class="prose">
           <p>
-            SDP inside <code>INVITE</code> and <code>200 OK</code> declares IP (<code>c=IN IP4</code>), port (<code>m=audio</code>), codecs, <code>a=ptime:20</code>, and <code>a=sendrecv</code>. Zero shared codecs without a transcoder returns <code>488 Not Acceptable Here</code>.
+            Before voice packets can flow, both phones must answer two simple questions: "Which audio format (codec) do we both speak?" and "What IP address and port should I send audio to?" They tuck a short text menu card called <strong>SDP</strong> (Session Description Protocol) inside <code>INVITE</code> and <code>200 OK</code>, listing IP (<code>c=IN IP4</code>), port and audio formats (<code>m=audio</code> — such as <code>0 PCMU</code>, classic G.711 &mu;-law, or <code>8 PCMA</code>, G.711 A-law), slice size (<code>a=ptime:20</code>), and direction (<code>a=sendrecv</code>). If Alice and Bob share zero audio formats and no server translates between them, Bob declines the call with <strong><code>488 Not Acceptable Here</code></strong>.
           </p>
           <p>
-            Low-bitrate codecs like G.729 distort audio DTMF tones. <span class="term" data-ref="dtmf">RFC 4733 (<code>telephone-event</code>, PT&nbsp;101)</span> sends digit events inside RTP with a fixed start timestamp, growing duration, and <strong>3&times; redundant <code>E=1</code></strong> end packets.
+            What about pressing "1 for support" on your keypad? Classic landlines played audible musical beeps (<strong>DTMF</strong>, Dual-Tone Multi-Frequency) straight into your voice audio, but heavily compressed formats like <strong>G.729</strong> distort those tones so phone menus misread your keys. Modern VoIP skips sending beeps as audio: <span class="term" data-ref="dtmf"><strong>RFC 4733 (<code>telephone-event</code>, payload type 101)</strong></span> mails each keypress as a clean digital event packet inside the same RTP stream.
           </p>
         </div>
         <aside class="margin-note">
-          <span class="mn-title">Why three End packets</span>
-          Sending <code>E=1</code> three times stops one dropped UDP packet from losing a digit or leaving a tone stuck on.
+          <span class="mn-title">Why each keypress sends three End packets</span>
+          Because RTP runs over unreliable UDP, losing one packet could erase a button press or leave it stuck down. RFC 4733 keeps the same start <code>Timestamp</code> while bumping duration every 20&nbsp;ms, then sends the final <strong><code>E=1</code> (End)</strong> packet <strong>three times in a row</strong> so a single dropped packet never breaks a menu press.
         </aside>
       </div>
 
-      <figure class="ve-figure" id="m2-sdp-matcher" aria-label="Interactive SDP Offer Answer Codec and RFC 4733 DTMF Matcher">
+      <figure class="ve-figure" id="m2-sdp-matcher" aria-label="Interactive SDP Audio Format Menu Matcher and RFC 4733 Keypad Event Train">
         <div class="ve-frame">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">SDP Offer/Answer codec and RFC 4733 DTMF matcher (RFC 3264 / 4733)</span>
+            <span class="ve-frame-title">Audio format menu matcher (SDP) and keypad digit packet train (RFC 4733)</span>
             <span id="m2-sdp-status"><span class="chip" data-st="ok">Matched: PCMU + RFC 4733</span></span>
           </div>
+          <p style="margin:0;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--surface);font-size:var(--t-small);line-height:1.5;color:var(--text-dim);">
+            <strong>Try this:</strong> Uncheck <code>0 PCMU (classic G.711 &mu;-law)</code> and <code>8 PCMA (G.711 A-law)</code> on Bob's side so only <code>18 G.729</code> is left. Watch Bob reject the call with <code>488 Not Acceptable Here</code> because Alice and Bob have no audio format in common.
+          </p>
           <div class="lab-panel" style="border-top: none;">
             <div class="split-2">
               <div class="control-group">
-                <label>Alice offer codecs (INVITE SDP)</label>
+                <label>Formats Alice offers (inside INVITE SDP)</label>
                 <div class="btn-row" id="m2-offer-btns"></div>
               </div>
               <div class="control-group">
-                <label>Bob supported codecs (200 OK answer)</label>
+                <label>Formats Bob supports (inside 200 OK answer)</label>
                 <div class="btn-row" id="m2-answer-btns"></div>
               </div>
             </div>
@@ -151,51 +161,51 @@
 
           <div class="ve-stage" style="border-top: 1px solid var(--border);">
             <svg id="m2-dtmf-svg" viewBox="0 0 920 142" role="img" aria-label="RFC 4733 telephone-event RTP packet train for keypad digit 5 showing constant start timestamp, increasing duration, and three redundant End E=1 packets" data-ref="dtmf">
-              <text x="16" y="22" font-size="11.5" class="mono" font-weight="500">RFC 4733 DTMF packet train · Key "5" (120 ms, PT=101, 8000 Hz clock)</text>
+              <text x="16" y="22" font-size="11.5" class="mono" font-weight="500">Keypad press "5" as digital events (RFC 4733 · 80 ms press, PT=101, 8000 Hz clock)</text>
 
               <g class="ve-n">
                 <rect class="box" x="16" y="38" width="136" height="62" rx="5" />
                 <text x="84" y="57" text-anchor="middle" font-size="11" class="mono" font-weight="500">Seq 501 · M=1</text>
                 <text x="84" y="74" text-anchor="middle" font-size="10.5" class="mono">TS=48000 · E=0</text>
-                <text x="84" y="90" text-anchor="middle" font-size="10.5" class="mono dim">ev=5 dur=160</text>
+                <text x="84" y="90" text-anchor="middle" font-size="10.5" class="mono dim">key=5 dur=160</text>
               </g>
               <g class="ve-n">
                 <rect class="box" x="166" y="38" width="136" height="62" rx="5" />
                 <text x="234" y="57" text-anchor="middle" font-size="11" class="mono" font-weight="500">Seq 502 · M=0</text>
                 <text x="234" y="74" text-anchor="middle" font-size="10.5" class="mono">TS=48000 · E=0</text>
-                <text x="234" y="90" text-anchor="middle" font-size="10.5" class="mono dim">ev=5 dur=320</text>
+                <text x="234" y="90" text-anchor="middle" font-size="10.5" class="mono dim">key=5 dur=320</text>
               </g>
               <g class="ve-n">
                 <rect class="box" x="316" y="38" width="136" height="62" rx="5" />
                 <text x="384" y="57" text-anchor="middle" font-size="11" class="mono" font-weight="500">Seq 503 · M=0</text>
                 <text x="384" y="74" text-anchor="middle" font-size="10.5" class="mono">TS=48000 · E=0</text>
-                <text x="384" y="90" text-anchor="middle" font-size="10.5" class="mono dim">ev=5 dur=480</text>
+                <text x="384" y="90" text-anchor="middle" font-size="10.5" class="mono dim">key=5 dur=480</text>
               </g>
 
               <g class="ve-n is-ok">
                 <rect class="box" x="476" y="38" width="134" height="62" rx="5" />
                 <text x="543" y="57" text-anchor="middle" font-size="11" class="mono" font-weight="500" fill="var(--ok)">Seq 504 · E=1 (#1)</text>
                 <text x="543" y="74" text-anchor="middle" font-size="10.5" class="mono">TS=48000 · End</text>
-                <text x="543" y="90" text-anchor="middle" font-size="10.5" class="mono">ev=5 dur=960</text>
+                <text x="543" y="90" text-anchor="middle" font-size="10.5" class="mono">key=5 dur=640</text>
               </g>
               <g class="ve-n is-ok is-dashed">
                 <rect class="box" x="624" y="38" width="134" height="62" rx="5" />
                 <text x="691" y="57" text-anchor="middle" font-size="11" class="mono" font-weight="500" fill="var(--ok)">Seq 505 · E=1 (#2)</text>
                 <text x="691" y="74" text-anchor="middle" font-size="10.5" class="mono">TS=48000 · Repeat</text>
-                <text x="691" y="90" text-anchor="middle" font-size="10.5" class="mono">ev=5 dur=960</text>
+                <text x="691" y="90" text-anchor="middle" font-size="10.5" class="mono">key=5 dur=640</text>
               </g>
               <g class="ve-n is-ok is-dashed">
                 <rect class="box" x="772" y="38" width="134" height="62" rx="5" />
                 <text x="839" y="57" text-anchor="middle" font-size="11" class="mono" font-weight="500" fill="var(--ok)">Seq 506 · E=1 (#3)</text>
                 <text x="839" y="74" text-anchor="middle" font-size="10.5" class="mono">TS=48000 · Repeat</text>
-                <text x="839" y="90" text-anchor="middle" font-size="10.5" class="mono">ev=5 dur=960</text>
+                <text x="839" y="90" text-anchor="middle" font-size="10.5" class="mono">key=5 dur=640</text>
               </g>
 
               <g class="ve-dim is-key">
                 <line x1="476" y1="118" x2="906" y2="118" />
                 <line x1="476" y1="113" x2="476" y2="123" />
                 <line x1="906" y1="113" x2="906" y2="123" />
-                <text x="691" y="135" text-anchor="middle" font-size="10.5" class="mono">3x redundant E=1 packets survive single-packet UDP drops</text>
+                <text x="691" y="135" text-anchor="middle" font-size="10.5" class="mono">3 identical End (E=1) packets survive a dropped UDP packet</text>
               </g>
             </svg>
           </div>
@@ -203,7 +213,7 @@
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            Toggle codecs to test matching vs <code>488</code>, and trace 3&times; redundant <code>E=1</code> in <span class="term" data-ref="dtmf">RFC 4733 DTMF</span>
+            Toggle formats above to see matching vs <code>488</code>, and trace the 3&times; redundant <code>E=1</code> end packets in <span class="term" data-ref="dtmf">RFC 4733 keypad events</span>
           </span>
         </figcaption>
       </figure>
@@ -212,24 +222,34 @@
     <section id="lab" class="section-block">
       <div class="sec-head">
         <span class="sec-label">03 · Live lab</span>
-        <h2>Lab 02: Tune a jitter buffer under 35+ ms jitter within a 150&nbsp;ms budget</h2>
+        <h2>Lab 02: Smooth out bumpy internet timing without making callers talk over each other</h2>
       </div>
 
       <div class="prose">
         <p>
-          A <span class="term" data-ref="jitter-buf">jitter buffer</span> absorbs arrival variance. Too small drops late packets at <code>0%</code> wire loss; too large breaks ITU-T G.114's <code>150&nbsp;ms</code> <span class="term" data-ref="latency-budget">mouth-to-ear</span> limit. Hit all four targets below.
+          Alice's phone mails a voice packet every <code>20&nbsp;ms</code> like clockwork, but crowded Wi-Fi and internet routers delay each postcard slightly differently. That bumpy arrival spread is <strong>jitter</strong>. To keep speech smooth, the listener's phone places arriving packets into a small waiting tray called a <span class="term" data-ref="jitter-buf"><strong>jitter buffer</strong></span> and plays them out at a steady beat:
+        </p>
+        <ul>
+          <li><strong>Waiting tray too small:</strong> Even with <code>0%</code> lost packets on the wire, packets delayed by <code>35–40&nbsp;ms</code> show up after their turn at the speaker and get thrown away (<strong>late drops</strong>), making speech choppy.</li>
+          <li><strong>Waiting tray too big:</strong> Late drops vanish, but holding every word in the tray pushes total <span class="term" data-ref="latency-budget"><strong>mouth-to-ear delay</strong></span> past <strong><code>150&nbsp;ms</code></strong> (the ITU-T G.114 comfort ceiling), making callers awkwardly talk over each other.</li>
+        </ul>
+        <p>
+          Engineers grade the resulting audio with <strong>MOS</strong> (Mean Opinion Score, on a <code>1.0</code> unusable to <code>4.5</code> clear scale — <code>3.9</code> or higher sounds good). Under the hood, the simulator derives MOS from the <strong>R-factor</strong>, a <code>0–100</code> score from ITU-T G.107 that deducts points for delay, compression, and dropped packets.
         </p>
       </div>
 
-      <figure class="ve-figure" id="lab-02-root" aria-label="Interactive RTP jitter buffer, codec bandwidth, mouth-to-ear latency budget, and ITU-T G.107 E-Model MOS simulator">
+      <figure class="ve-figure" id="lab-02-root" aria-label="Interactive Jitter Buffer, Mouth-to-Ear Delay Budget, and Voice Quality MOS Simulator">
         <div class="ve-frame">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">RTP jitter buffer, playout timeline, and ITU-T G.107 MOS simulator</span>
+            <span class="ve-frame-title">Waiting tray (jitter buffer), delay budget, and voice quality score (MOS)</span>
             <span id="lab2-badge"><span class="chip" data-st="info">In progress</span></span>
           </div>
+          <p style="margin:0;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--surface);font-size:var(--t-small);line-height:1.5;color:var(--text-dim);">
+            <strong>Try this:</strong> Look at all the red bars with a tiny <code>20 ms</code> waiting tray — those packets arrived fine over the internet, just too late to play. Drag <code>Waiting tray (jitter buffer)</code> up to around <code>70–75 ms</code> to catch them under <code>150 ms</code> total delay, then drag it to <code>140 ms</code> to watch delay blow past the comfort limit.
+          </p>
 
           <div class="ve-stage">
-            <svg id="lab2-svg" viewBox="0 0 920 296" role="img" aria-label="Live RTP packet playout chart showing played, PLC concealed, and late-dropped packets above a stacked mouth-to-ear latency bar compared to the 150 ms ITU-T G.114 limit">
+            <svg id="lab2-svg" viewBox="0 0 920 296" role="img" aria-label="Live voice packet playout chart showing played, concealed, and late-dropped packets above a stacked mouth-to-ear delay bar compared to the 150 ms comfort limit">
               <g id="lab2-playout" data-ref="jitter-buf"></g>
               <g id="lab2-budget" data-ref="latency-budget"></g>
             </svg>
@@ -237,9 +257,9 @@
 
           <div class="kpis">
             <div class="kpi">
-              <span class="kpi-label">RFC 3550 jitter</span>
+              <span class="kpi-label">Measured jitter</span>
               <span class="kpi-val" id="lab2-kpi-jitter">0.0 ms</span>
-              <span class="kpi-sub">J += (|D| - J) / 16</span>
+              <span class="kpi-sub">RFC 3550 smoothed</span>
             </div>
             <div class="kpi">
               <span class="kpi-label">Late drops</span>
@@ -249,15 +269,15 @@
             <div class="kpi">
               <span class="kpi-label">Mouth-to-ear</span>
               <span class="kpi-val" id="lab2-kpi-m2e">90 ms</span>
-              <span class="kpi-sub">ITU-T G.114 &le; 150 ms</span>
+              <span class="kpi-sub">Feels natural &le; 150 ms</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">E-Model / MOS</span>
+              <span class="kpi-label">Voice score (MOS)</span>
               <span class="kpi-val" id="lab2-kpi-mos">1.80</span>
-              <span class="kpi-sub" id="lab2-kpi-r">R-factor: 42.0</span>
+              <span class="kpi-sub" id="lab2-kpi-r">1–5 scale · R 42/100</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">L3 bandwidth</span>
+              <span class="kpi-label">Wire bandwidth</span>
               <span class="kpi-val" id="lab2-kpi-bw">80 kbps</span>
               <span class="kpi-sub" id="lab2-kpi-codec-sub">G.711 PCMU</span>
             </div>
@@ -266,32 +286,32 @@
           <div class="lab-panel">
             <div class="lab-grid">
               <div class="control-group">
-                <label for="lab2-jitter">Network jitter <output id="lab2-jitter-out">40 ms</output></label>
+                <label for="lab2-jitter">Network bumpiness (jitter) <output id="lab2-jitter-out">40 ms</output></label>
                 <input id="lab2-jitter" type="range" min="0" max="100" step="5" value="40" />
               </div>
 
               <div class="control-group">
-                <label for="lab2-loss">Wire packet loss <output id="lab2-loss-out">0.5%</output></label>
+                <label for="lab2-loss">Packets lost on wire <output id="lab2-loss-out">0.5%</output></label>
                 <input id="lab2-loss" type="range" min="0" max="15" step="0.5" value="0.5" />
               </div>
 
               <div class="control-group">
-                <label for="lab2-buf">Jitter buffer depth <output id="lab2-buf-out">20 ms</output></label>
+                <label for="lab2-buf">Waiting tray (jitter buffer) <output id="lab2-buf-out">20 ms</output></label>
                 <input id="lab2-buf" type="range" min="20" max="160" step="5" value="20" />
               </div>
 
               <div class="control-group">
-                <label for="lab2-wan">One-way WAN delay <output id="lab2-wan-out">45 ms</output></label>
+                <label for="lab2-wan">One-way internet travel time <output id="lab2-wan-out">45 ms</output></label>
                 <input id="lab2-wan" type="range" min="10" max="160" step="5" value="45" />
               </div>
 
               <div class="control-group">
-                <label for="lab2-codec">Codec profile</label>
+                <label for="lab2-codec">Audio format (codec)</label>
                 <select id="lab2-codec">
-                  <option value="pcmu" selected>G.711 PCMU (64k · 80k L3)</option>
-                  <option value="g722">G.722 wideband (64k · 80k L3)</option>
-                  <option value="opus">Opus 32k + in-band FEC (48k L3)</option>
-                  <option value="g729">G.729A compressed (8k · 24k L3)</option>
+                  <option value="pcmu" selected>G.711 classic phone (80 kbps wire)</option>
+                  <option value="g722">G.722 HD voice (80 kbps wire)</option>
+                  <option value="opus">Opus 32k + loss recovery (48 kbps wire)</option>
+                  <option value="g729">G.729A compressed (24 kbps wire)</option>
                 </select>
               </div>
             </div>
@@ -303,7 +323,7 @@
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            Green arrives within the <span class="term" data-ref="jitter-buf">jitter buffer</span>, amber is wire loss (PLC/FEC), red misses playout against the 150&nbsp;ms <span class="term" data-ref="latency-budget">delay limit</span>
+            Green packets fit inside the <span class="term" data-ref="jitter-buf">waiting tray</span>, amber was lost on the wire (masked by PLC or Forward Error Correction, FEC), and red arrived too late — balanced against the 150&nbsp;ms <span class="term" data-ref="latency-budget">comfort ceiling</span>
           </span>
         </figcaption>
       </figure>
@@ -312,11 +332,11 @@
     <section id="checks" class="section-block">
       <div class="sec-head">
         <span class="sec-label">04 · Checks</span>
-        <h2>Verify jitter budgets, RTP timestamps, and RFC 4733 resilience</h2>
+        <h2>Check your understanding before tackling home routers</h2>
       </div>
       <div class="prose">
         <p>
-          Check buffer sizing under 40&nbsp;ms jitter, RTP counters across silence, and RFC 4733 loss recovery.
+          Test your intuition on waiting-tray trade-offs under 40&nbsp;ms jitter, RTP counters across silence, and how RFC 4733 keypad events survive dropped UDP packets.
         </p>
       </div>
       <div data-socratic-module="m2-sdp-rtp-quality"></div>
@@ -324,20 +344,20 @@
       <div class="callout">
         <div><span class="chip" data-st="info">Python lab</span></div>
         <p>
-          Run <code>make lab-03</code> (<code>labs/03-rtp-jitter-dtmf</code>) for RFC 3550 headers, <code>J += (|D| - J) / 16</code>, adaptive buffers, and RFC 4733 DTMF.
+          Run <code>make lab-03</code> (<code>labs/03-rtp-jitter-dtmf</code>) to build real 12-byte RTP headers, run the jitter estimator, smooth packets in a buffer, and decode RFC 4733 keypad digits.
         </p>
       </div>
     </section>
 
     <nav class="module-pager" aria-label="Module navigation">
-      <a class="btn" href="./01-sip-signaling.html">&larr; Module 01: SIP signaling</a>
-      <a class="btn-primary" href="./03-nat-traversal.html">Module 03: NAT traversal &rarr;</a>
+      <a class="btn" href="./01-sip-signaling.html">&larr; Module 01: Ringing a phone (SIP)</a>
+      <a class="btn-primary" href="./03-nat-traversal.html">Module 03: Routers and one-way audio &rarr;</a>
     </nav>
   </main>
 
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <span>Module 02 · SDP, RTP, and quality · RFC 3264, 3550, 4733, ITU-T G.107</span>
+      <span>Part 1 · Module 02 · How your voice stays smooth over a bumpy internet</span>
       <span><a href="../tutor.html">Tutor</a> · <a href="./03-nat-traversal.html">Next module &rarr;</a></span>
     </div>
   </footer>

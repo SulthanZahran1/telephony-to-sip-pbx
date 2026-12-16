@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Module 04 — Proxy vs B2BUA · Telephony to SIP PBX</title>
-  <meta name="description" content="Why a SIP PBX acts as a Back-to-Back User Agent splitting Leg A and Leg B, anchoring RTP media, running dialplans, parallel forking with CANCEL, and writing CDRs." />
+  <title>Module 04 · Forwarding calls vs sitting in the middle — Telephony to SIP PBX</title>
+  <meta name="description" content="Understand the difference between a forwarding server (SIP Proxy) and a middleman phone system (B2BUA), the five building blocks of a PBX, ringing groups with CANCEL, and how call logs track billing." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500&display=swap" rel="stylesheet" />
@@ -35,9 +35,9 @@
     <div class="ve-toc-inner">
       <div class="ve-toc-links">
         <a href="#the-wall">Overview</a>
-        <a href="#proxy-vs-b2bua">Proxy vs B2BUA</a>
-        <a href="#five-subsystems">Five subsystems</a>
-        <a href="#forking-cdr">Forking and CDRs</a>
+        <a href="#proxy-vs-b2bua">Forwarding vs middleman</a>
+        <a href="#five-subsystems">Five building blocks</a>
+        <a href="#forking-cdr">Ring groups and logs</a>
         <a href="#lab-04">Live lab</a>
         <a href="#socratic-check">Checks</a>
       </div>
@@ -47,52 +47,55 @@
 
   <main class="page-shell">
     <header id="the-wall">
-      <div class="eyebrow">Act III · Module 04 · Proxy vs B2BUA</div>
-      <h1>Why a PBX is a <span class="num">B2BUA</span>, not a SIP proxy</h1>
+      <div class="eyebrow">Part 3 · Module 04</div>
+      <h1>Forwarding calls vs sitting in the <span class="num">middle</span></h1>
       <p class="lead">
-        A SIP proxy routes calls fast, but cannot run an IVR, transcode media, or detect dead phones. A PBX splits every call into <strong>Leg&nbsp;A</strong> and <strong>Leg&nbsp;B</strong> as a B2BUA.
+        Two phones can connect through a simple forwarding server (a SIP Proxy) that steps out of the way once the call begins. The moment you want voicemail, hold music, call recording, or transfers, your company phone system (PBX — Private Branch Exchange) has to sit in the middle of both the call setup and the audio.
       </p>
       <div class="meta-line">
         <span>RFC 3261 &sect;8 &amp; &sect;16</span>
-        <span>RFC 7092 (B2BUA taxonomy)</span>
-        <span>RFC 4028 (Session timers)</span>
+        <span>RFC 7092 (Middleman / B2BUA servers)</span>
+        <span>RFC 4028 (Keepalive session timers)</span>
         <span>Python lab: <code>make lab-05</code></span>
       </div>
     </header>
 
     <section id="proxy-vs-b2bua" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">Core distinction</span>
-        <h2>Splitting a call into Leg A and Leg B unlocks PBX features</h2>
+        <span class="sec-label">The core choice</span>
+        <h2>Why a company phone system splits one call into two separate conversations</h2>
       </div>
 
       <div class="reading-grid">
         <div class="prose">
           <p>
-            A <span class="term" data-ref="proxy-vs-b2bua">SIP proxy</span> (RFC&nbsp;3261 &sect;16) forwards Alice's <code>INVITE</code> under one <code>Call-ID</code> and adds a <code>Via</code> hop. After Bob answers, RTP flows directly between phones, bypassing the proxy.
+            A <span class="term" data-ref="proxy-vs-b2bua">forwarding server (SIP Proxy)</span> works like a mail clerk who hands over the letter and steps back. It looks up Bob's phone, stamps a <code>Via</code> tracking line on Alice's <code>INVITE</code>, and passes that exact same call (same <code>Call-ID</code>) along. Once Bob picks up, voice packets (RTP) travel straight between Alice and Bob — the forwarding server never sees a single word of audio.
           </p>
           <p>
-            A <span class="term" data-ref="b2bua-legs">B2BUA</span> (RFC&nbsp;3261 &sect;8, RFC&nbsp;7092) terminates Alice on <strong>Leg&nbsp;A</strong> (UAS) and dials Bob on <strong>Leg&nbsp;B</strong> (UAC) with a fresh <code>Call-ID</code>, <code>From</code> tag, and <code>CSeq</code>. Its <span class="term" data-ref="rtp-bridge">RTP media bridge</span> relays, transcodes, or records audio.
+            A <span class="term" data-ref="b2bua-legs">middleman server (B2BUA — Back-to-Back User Agent)</span> holds two completely separate phone calls and ties them together. It answers Alice on <strong>Leg&nbsp;A</strong> (acting as the receiving phone — a User Agent Server, or UAS) and places a brand-new outbound call to Bob on <strong>Leg&nbsp;B</strong> (acting as the caller — a User Agent Client, or UAC) with a fresh <code>Call-ID</code>, <code>From</code> tag, and message counter (<code>CSeq</code>).
+          </p>
+          <p>
+            Both sides send their voice into the server's <span class="term" data-ref="rtp-bridge">audio bridge (RTP media bridge)</span>. Because every voice packet passes through the middleman, it can play voicemail greetings, stream hold music, convert audio formats, or record the conversation.
           </p>
         </div>
         <aside class="margin-note">
-          <span class="mn-title">Ghost calls and billing</span>
-          If Alice's battery dies, no <code>BYE</code> arrives. A proxy stays blind; a B2BUA fires a 30&nbsp;s RTP timeout or RFC&nbsp;4028 <code>Session-Expires</code> check, sends <code>BYE</code> to Bob, and closes the <span class="term" data-ref="cdr">CDR</span>.
+          <span class="mn-title">What happens if Alice's battery dies mid-call?</span>
+          No hang-up (<code>BYE</code>) message ever leaves her phone. A forwarding server never sees the audio stop, leaving a "ghost call" open in billing. A middleman server notices 30&nbsp;seconds of dead silence on its audio bridge — or gets no reply to a periodic RFC&nbsp;4028 <code>Session-Expires</code> ("are you still there?") check-in — sends <code>BYE</code> to Bob, and closes the <span class="term" data-ref="cdr">call log (CDR — Call Detail Record)</span> cleanly.
         </aside>
       </div>
 
       <figure class="ve-figure">
         <div class="ve-frame" id="view-proxy-b2bua" data-view="before" data-ref="proxy-vs-b2bua">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">Same Alice to Bob call: SIP proxy vs B2BUA</span>
+            <span class="ve-frame-title">Same Alice to Bob call: forwarding server vs middleman phone system</span>
             <div class="btn-row">
-              <button class="btn-toggle" type="button" data-view-set="before" data-view-target="view-proxy-b2bua" aria-pressed="true">Stateful SIP proxy</button>
-              <button class="btn-toggle" type="button" data-view-set="after" data-view-target="view-proxy-b2bua" aria-pressed="false">B2BUA PBX core</button>
+              <button class="btn-toggle" type="button" data-view-set="before" data-view-target="view-proxy-b2bua" aria-pressed="true">Forwarding server (SIP proxy)</button>
+              <button class="btn-toggle" type="button" data-view-set="after" data-view-target="view-proxy-b2bua" aria-pressed="false">Middleman server (B2BUA PBX)</button>
             </div>
           </div>
 
           <div class="ve-stage">
-            <svg id="svg-proxy-b2bua" viewBox="0 0 940 330" role="img" aria-label="Comparison diagram toggling between a single-dialog stateful SIP proxy with direct peer RTP and a two-leg B2BUA PBX with distinct Call-IDs and an anchored RTP media bridge">
+            <svg id="svg-proxy-b2bua" viewBox="0 0 940 330" role="img" aria-label="Comparison diagram toggling between a forwarding server with one shared call and direct phone-to-phone audio versus a middleman B2BUA phone system with two separate call legs and an anchored audio bridge">
               <defs>
                 <marker id="m4-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                   <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
@@ -103,8 +106,8 @@
               <text class="ve-bnd-t" x="26" y="36">Caller · Ext 1001</text>
 
               <rect class="ve-bnd" x="242" y="16" width="456" height="296" rx="6" />
-              <text class="ve-bnd-t only-before" x="256" y="36">Stateful SIP proxy (signaling only)</text>
-              <text class="ve-bnd-t only-after" x="256" y="36">B2BUA PBX core (two dialogs, anchored RTP)</text>
+              <text class="ve-bnd-t only-before" x="256" y="36">Forwarding server (SIP proxy · setup only)</text>
+              <text class="ve-bnd-t only-after" x="256" y="36">Middleman server (B2BUA PBX · two calls, bridged audio)</text>
 
               <rect class="ve-bnd" x="722" y="16" width="204" height="296" rx="6" />
               <text class="ve-bnd-t" x="734" y="36">Callee · Ext 1002</text>
@@ -113,95 +116,95 @@
                 <rect class="box" x="34" y="66" width="164" height="78" rx="6" />
                 <text x="116" y="95" text-anchor="middle" font-size="13.5" font-weight="500">Alice (1001)</text>
                 <text x="116" y="114" text-anchor="middle" font-size="11" class="mono dim">10.0.1.15:5060</text>
-                <text x="116" y="131" text-anchor="middle" font-size="11" class="mono dim">RTP :16400</text>
+                <text x="116" y="131" text-anchor="middle" font-size="11" class="mono dim">Audio port :16400</text>
               </g>
 
               <g class="ve-n" data-ref="b2bua-legs proxy-vs-b2bua">
                 <rect class="box" x="742" y="66" width="164" height="78" rx="6" />
                 <text x="824" y="95" text-anchor="middle" font-size="13.5" font-weight="500">Bob (1002)</text>
                 <text x="824" y="114" text-anchor="middle" font-size="11" class="mono dim">10.0.2.28:5060</text>
-                <text x="824" y="131" text-anchor="middle" font-size="11" class="mono dim">RTP :18200</text>
+                <text x="824" y="131" text-anchor="middle" font-size="11" class="mono dim">Audio port :18200</text>
               </g>
 
               <g class="only-before" data-ref="proxy-vs-b2bua">
                 <g class="ve-n">
-                  <rect class="box" x="374" y="66" width="192" height="78" rx="6" />
-                  <text x="470" y="95" text-anchor="middle" font-size="13.5" font-weight="500">SIP proxy</text>
-                  <text x="470" y="114" text-anchor="middle" font-size="11" class="mono dim">Forwards cid-9102</text>
-                  <text x="470" y="131" text-anchor="middle" font-size="11" class="mono dim">Adds Via + Record-Route</text>
+                  <rect class="box" x="342" y="66" width="256" height="78" rx="6" />
+                  <text x="470" y="95" text-anchor="middle" font-size="13.5" font-weight="500">Forwarding server</text>
+                  <text x="470" y="114" text-anchor="middle" font-size="11" class="mono dim">Passes cid-9102 along</text>
+                  <text x="470" y="131" text-anchor="middle" font-size="10.5" class="mono dim">Stamps Via (stays in setup path)</text>
                 </g>
 
                 <path class="ve-e is-sig is-info" data-flow="ve-dot-sig" data-flow-active="true" data-every="1150"
-                      d="M 198 104 L 374 104" style="color:var(--info)" marker-end="url(#m4-ah)" />
-                <text x="286" y="93" text-anchor="middle" font-size="11" class="mono">INVITE · cid-9102</text>
+                      d="M 198 104 L 342 104" style="color:var(--info)" marker-end="url(#m4-ah)" />
+                <text x="270" y="93" text-anchor="middle" font-size="11" class="mono">INVITE · cid-9102</text>
 
                 <path class="ve-e is-sig is-info" data-flow="ve-dot-sig" data-flow-active="true" data-every="1150"
-                      d="M 566 104 L 742 104" style="color:var(--info)" marker-end="url(#m4-ah)" />
-                <text x="654" y="93" text-anchor="middle" font-size="11" class="mono">Same cid-9102</text>
+                      d="M 598 104 L 742 104" style="color:var(--info)" marker-end="url(#m4-ah)" />
+                <text x="670" y="93" text-anchor="middle" font-size="11" class="mono">Same cid-9102</text>
 
                 <path class="ve-e is-risk" data-ref="rtp-bridge" data-flow="ve-dot-risk" data-flow-active="true" data-every="560"
                       d="M 116 144 L 116 244 L 824 244 L 824 144" style="color:var(--risk)" marker-end="url(#m4-ah)" />
-                <rect x="292" y="214" width="356" height="58" rx="5" fill="var(--surface)" stroke="var(--risk)" stroke-width="1.4" stroke-dasharray="5 3" />
-                <text x="470" y="237" text-anchor="middle" font-size="12.5" font-weight="500" fill="var(--risk)">Direct peer-to-peer RTP (bypasses proxy)</text>
-                <text x="470" y="256" text-anchor="middle" font-size="11" class="mono dim">0 RTP packets seen · No IVR · No dead-call timeout</text>
+                <rect x="256" y="214" width="428" height="58" rx="5" fill="var(--surface)" stroke="var(--risk)" stroke-width="1.4" stroke-dasharray="5 3" />
+                <text x="470" y="237" text-anchor="middle" font-size="12.5" font-weight="500" fill="var(--risk)">Direct phone-to-phone audio (skips server)</text>
+                <text x="470" y="256" text-anchor="middle" font-size="10.5" class="mono dim">0 audio packets seen · No voicemail · No dead-phone check</text>
 
                 <g class="ve-dim">
                   <line x1="198" y1="292" x2="742" y2="292" />
                   <line x1="194" y1="296" x2="202" y2="288" />
                   <line x1="738" y1="296" x2="746" y2="288" />
-                  <text x="470" y="286" text-anchor="middle" font-size="11" class="mono">1 shared dialog · Contact and SDP expose LAN IPs</text>
+                  <text x="470" y="286" text-anchor="middle" font-size="11" class="mono">1 shared call · Both phones see each other's internal IPs</text>
                 </g>
               </g>
 
               <g class="only-after" data-ref="b2bua-legs rtp-bridge proxy-vs-b2bua">
                 <g class="ve-n is-key" data-ref="b2bua-legs">
-                  <rect class="box" x="266" y="64" width="166" height="82" rx="6" />
-                  <text x="349" y="91" text-anchor="middle" font-size="13.5" font-weight="500">UAS · Leg A</text>
-                  <text x="349" y="110" text-anchor="middle" font-size="11" class="mono">cid-A-9102</text>
-                  <text x="349" y="128" text-anchor="middle" font-size="10.5" class="mono dim">Terminates Alice</text>
+                  <rect class="box" x="260" y="64" width="166" height="82" rx="6" />
+                  <text x="343" y="91" text-anchor="middle" font-size="13.5" font-weight="500">Leg A (incoming)</text>
+                  <text x="343" y="110" text-anchor="middle" font-size="11" class="mono">cid-A-9102</text>
+                  <text x="343" y="128" text-anchor="middle" font-size="10.5" class="mono dim">Answers Alice (UAS)</text>
                 </g>
 
                 <g class="ve-n is-key" data-ref="b2bua-legs">
-                  <rect class="box" x="508" y="64" width="166" height="82" rx="6" />
-                  <text x="591" y="91" text-anchor="middle" font-size="13.5" font-weight="500">UAC · Leg B</text>
-                  <text x="591" y="110" text-anchor="middle" font-size="11" class="mono">cid-B-4418</text>
-                  <text x="591" y="128" text-anchor="middle" font-size="10.5" class="mono dim">Originates to Bob</text>
+                  <rect class="box" x="514" y="64" width="166" height="82" rx="6" />
+                  <text x="597" y="91" text-anchor="middle" font-size="13.5" font-weight="500">Leg B (outbound)</text>
+                  <text x="597" y="110" text-anchor="middle" font-size="11" class="mono">cid-B-4418</text>
+                  <text x="597" y="128" text-anchor="middle" font-size="10.5" class="mono dim">Dials Bob (UAC)</text>
                 </g>
 
-                <path class="ve-e is-hot" data-ref="b2bua-legs" d="M 432 105 L 508 105" style="color:var(--accent)" marker-end="url(#m4-ah)" />
-                <text x="470" y="95" text-anchor="middle" font-size="10.5" class="mono">Dialplan</text>
+                <path class="ve-e is-hot" data-ref="b2bua-legs" d="M 426 105 L 514 105" style="color:var(--accent)" marker-end="url(#m4-ah)" />
+                <text x="470" y="95" text-anchor="middle" font-size="10" class="mono">Links A &rarr; B</text>
 
                 <path class="ve-e is-sig is-hot" data-ref="b2bua-legs" data-flow="ve-dot-hot" data-flow-active="false" data-every="1100"
-                      d="M 198 105 L 266 105" style="color:var(--accent)" marker-end="url(#m4-ah)" />
-                <text x="232" y="93" text-anchor="middle" font-size="10.5" class="mono">Leg A</text>
+                      d="M 198 105 L 260 105" style="color:var(--accent)" marker-end="url(#m4-ah)" />
+                <text x="229" y="93" text-anchor="middle" font-size="10.5" class="mono">Leg A</text>
 
                 <path class="ve-e is-sig is-info" data-ref="b2bua-legs" data-flow="ve-dot-sig" data-flow-active="false" data-every="1100"
-                      d="M 674 105 L 742 105" style="color:var(--info)" marker-end="url(#m4-ah)" />
-                <text x="708" y="93" text-anchor="middle" font-size="10.5" class="mono">Leg B</text>
+                      d="M 680 105 L 742 105" style="color:var(--info)" marker-end="url(#m4-ah)" />
+                <text x="711" y="93" text-anchor="middle" font-size="10.5" class="mono">Leg B</text>
 
                 <g class="ve-n is-ok" data-ref="rtp-bridge">
-                  <rect class="box" x="330" y="198" width="280" height="72" rx="6" />
-                  <text x="470" y="224" text-anchor="middle" font-size="13.5" font-weight="500">Anchored RTP media bridge</text>
+                  <rect class="box" x="310" y="198" width="320" height="72" rx="6" />
+                  <text x="470" y="224" text-anchor="middle" font-size="13.5" font-weight="500">Audio bridge (RTP media relay)</text>
                   <text x="470" y="243" text-anchor="middle" font-size="11" class="mono">Port :30000 (Leg A) &harr; :30002 (Leg B)</text>
-                  <text x="470" y="259" text-anchor="middle" font-size="10.5" class="mono dim">Transcode · Record · 30 s RTP timeout</text>
+                  <text x="470" y="259" text-anchor="middle" font-size="10.5" class="mono dim">Hold music · Recording · 30 s watchdog</text>
                 </g>
 
                 <path class="ve-e is-sig" data-ref="rtp-bridge" d="M 380 146 L 380 198" style="color:var(--border-bright)" marker-end="url(#m4-ah)" />
                 <path class="ve-e is-sig" data-ref="rtp-bridge" d="M 560 146 L 560 198" style="color:var(--border-bright)" marker-end="url(#m4-ah)" />
 
                 <path class="ve-e is-ok" data-ref="rtp-bridge" data-flow="ve-dot-rtp" data-flow-active="false" data-every="480"
-                      d="M 116 144 L 116 234 L 330 234" style="color:var(--ok)" marker-end="url(#m4-ah)" />
-                <text x="220" y="225" text-anchor="middle" font-size="11" class="mono">RTP &rarr; :30000</text>
+                      d="M 116 144 L 116 234 L 310 234" style="color:var(--ok)" marker-end="url(#m4-ah)" />
+                <text x="213" y="225" text-anchor="middle" font-size="11" class="mono">Voice &rarr; :30000</text>
 
                 <path class="ve-e is-ok" data-ref="rtp-bridge" data-flow="ve-dot-rtp" data-flow-active="false" data-every="480"
-                      d="M 610 234 L 824 234 L 824 144" style="color:var(--ok)" marker-end="url(#m4-ah)" />
-                <text x="720" y="225" text-anchor="middle" font-size="11" class="mono">:30002 &rarr; Bob</text>
+                      d="M 630 234 L 824 234 L 824 144" style="color:var(--ok)" marker-end="url(#m4-ah)" />
+                <text x="727" y="225" text-anchor="middle" font-size="11" class="mono">:30002 &rarr; Bob</text>
 
                 <g class="ve-dim is-key">
                   <line x1="198" y1="296" x2="742" y2="296" />
                   <line x1="194" y1="300" x2="202" y2="292" />
                   <line x1="738" y1="300" x2="746" y2="292" />
-                  <text x="470" y="290" text-anchor="middle" font-size="11" class="mono">2 isolated dialogs · Topology hidden · Dead-media BYE and clean CDR</text>
+                  <text x="470" y="290" text-anchor="middle" font-size="11" class="mono">2 isolated calls · Internal IPs hidden · Clean hang-up on dead battery</text>
                 </g>
               </g>
 
@@ -211,130 +214,130 @@
 
           <div class="kpis only-before">
             <div class="kpi">
-              <span class="kpi-label">SIP dialogs</span>
+              <span class="kpi-label">Separate calls</span>
               <span class="kpi-val">1</span>
               <span class="kpi-sub">Shared Call-ID cid-9102</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Media path</span>
+              <span class="kpi-label">Voice audio path</span>
               <span class="kpi-val is-risk">Direct</span>
-              <span class="kpi-sub">Proxy sees 0 RTP packets</span>
+              <span class="kpi-sub">Server sees 0 voice packets</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Topology hiding</span>
+              <span class="kpi-label">Hides private IPs</span>
               <span class="kpi-val is-risk">No</span>
-              <span class="kpi-sub">Via/Contact expose LAN IPs</span>
+              <span class="kpi-sub">Alice's IP visible to Bob</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Dead battery</span>
+              <span class="kpi-label">Dead battery mid-call</span>
               <span class="kpi-val is-risk">Ghost call</span>
-              <span class="kpi-sub">No BYE, open billing</span>
+              <span class="kpi-sub">No BYE, billing keeps ticking</span>
             </div>
           </div>
 
           <div class="kpis only-after">
             <div class="kpi">
-              <span class="kpi-label">SIP dialogs</span>
+              <span class="kpi-label">Separate calls</span>
               <span class="kpi-val is-accent">2</span>
               <span class="kpi-sub">cid-A-9102 &ne; cid-B-4418</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Media path</span>
-              <span class="kpi-val is-ok">Anchored</span>
-              <span class="kpi-sub">:30000 &harr; :30002 bridge</span>
+              <span class="kpi-label">Voice audio path</span>
+              <span class="kpi-val is-ok">Bridged</span>
+              <span class="kpi-sub">Anchored on :30000 &harr; :30002</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Topology hiding</span>
+              <span class="kpi-label">Hides private IPs</span>
               <span class="kpi-val is-ok">Full</span>
               <span class="kpi-sub">Fresh headers on Leg B</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Dead battery</span>
+              <span class="kpi-label">Dead battery mid-call</span>
               <span class="kpi-val is-ok">30 s timeout</span>
-              <span class="kpi-sub">PBX sends BYE and seals CDR</span>
+              <span class="kpi-sub">Server sends BYE, closes log</span>
             </div>
           </div>
 
           <div class="lab-panel">
             <div class="split-2 only-before">
-              <pre><code>// Proxy ingress (Alice -&gt; Proxy)
+              <pre><code>// Incoming to forwarding server (Alice &rarr; Proxy)
 INVITE sip:1002@pbx.local SIP/2.0
-<span class="hdr-line" data-ref="proxy-vs-b2bua">Via: SIP/2.0/UDP 10.0.1.15:5060;branch=z9hG4bK-a1</span>
+<span class="hdr-line" data-ref="proxy-vs-b2bua">Via: SIP/2.0/UDP 10.0.1.15:5060;branch=z9hG4bK-a1  // Alice's hop</span>
 <span class="hdr-line" data-ref="b2bua-legs">Call-ID: cid-9102@10.0.1.15</span>
 Contact: &lt;sip:1001@10.0.1.15:5060&gt;
-c=IN IP4 10.0.1.15   // Alice RTP IP</code></pre>
-              <pre><code>// Proxy egress (Proxy -&gt; Bob)
+c=IN IP4 10.0.1.15   // SDP audio IP: Alice's private address</code></pre>
+              <pre><code>// Outgoing from forwarding server (Proxy &rarr; Bob)
 INVITE sip:1002@10.0.2.28:5060 SIP/2.0
-Via: SIP/2.0/UDP 203.0.113.10:5060;branch=z9hG4bK-p1
-<span class="hdr-line" data-ref="proxy-vs-b2bua">Via: SIP/2.0/UDP 10.0.1.15:5060;branch=z9hG4bK-a1</span>
-<span class="hdr-line" data-ref="b2bua-legs">Call-ID: cid-9102@10.0.1.15  // unchanged</span>
-<span class="hdr-line" data-ref="rtp-bridge">c=IN IP4 10.0.1.15   // unchanged (direct RTP)</span></code></pre>
+Via: SIP/2.0/UDP 203.0.113.10:5060;branch=z9hG4bK-p1  // Proxy stamps its hop
+<span class="hdr-line" data-ref="proxy-vs-b2bua">Via: SIP/2.0/UDP 10.0.1.15:5060;branch=z9hG4bK-a1     // Alice's IP still exposed</span>
+<span class="hdr-line" data-ref="b2bua-legs">Call-ID: cid-9102@10.0.1.15  // unchanged (same call)</span>
+<span class="hdr-line" data-ref="rtp-bridge">c=IN IP4 10.0.1.15   // SDP audio IP unchanged (direct audio)</span></code></pre>
             </div>
             <div class="split-2 only-after">
-              <pre><code>// B2BUA Leg A (Alice -&gt; PBX UAS)
+              <pre><code>// Middleman Leg A (Alice &rarr; PBX)
 INVITE sip:1002@pbx.local SIP/2.0
-Via: SIP/2.0/UDP 10.0.1.15:5060;branch=z9hG4bK-a1
-<span class="hdr-line" data-ref="b2bua-legs">Call-ID: cid-A-9102@10.0.1.15</span>
-From: &lt;sip:1001@pbx.local&gt;;tag=alice-88
-<span class="hdr-line" data-ref="rtp-bridge">c=IN IP4 10.0.1.15  m=audio 16400</span></code></pre>
-              <pre><code>// B2BUA Leg B (PBX UAC -&gt; Bob)
+Via: SIP/2.0/UDP 10.0.1.15:5060;branch=z9hG4bK-a1  // Stops at PBX
+<span class="hdr-line" data-ref="b2bua-legs">Call-ID: cid-A-9102@10.0.1.15  // Leg A call ID</span>
+From: &lt;sip:1001@pbx.local&gt;;tag=alice-88  // Alice's dialog tag
+<span class="hdr-line" data-ref="rtp-bridge">c=IN IP4 10.0.1.15  m=audio 16400  // Alice's SDP IP + audio port</span></code></pre>
+              <pre><code>// Middleman Leg B (PBX &rarr; Bob)
 INVITE sip:1002@10.0.2.28:5060 SIP/2.0
-Via: SIP/2.0/UDP 203.0.113.10:5060;branch=z9hG4bK-b9
-<span class="hdr-line" data-ref="b2bua-legs">Call-ID: cid-B-4418@pbx.local  // new dialog</span>
-From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
-<span class="hdr-line" data-ref="rtp-bridge">c=IN IP4 203.0.113.10  m=audio 30002  // anchored</span></code></pre>
+Via: SIP/2.0/UDP 203.0.113.10:5060;branch=z9hG4bK-b9  // Only PBX hop (Alice hidden)
+<span class="hdr-line" data-ref="b2bua-legs">Call-ID: cid-B-4418@pbx.local  // Brand-new Leg B call ID</span>
+From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71  // Fresh PBX dialog tag
+<span class="hdr-line" data-ref="rtp-bridge">c=IN IP4 203.0.113.10  m=audio 30002  // Rewritten to PBX audio bridge</span></code></pre>
             </div>
           </div>
         </div>
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            Flipping from <span class="term" data-ref="proxy-vs-b2bua">stateful SIP proxy</span> to <span class="term" data-ref="b2bua-legs">B2BUA PBX</span> replaces <code>Call-ID</code>, strips Alice's <code>Via</code>, and rewrites SDP onto the <span class="term" data-ref="rtp-bridge">RTP media bridge</span>
+            Switching from a <span class="term" data-ref="proxy-vs-b2bua">forwarding server (SIP proxy)</span> to a <span class="term" data-ref="b2bua-legs">middleman server (B2BUA)</span> creates a new <code>Call-ID</code>, hides Alice's private address, and routes voice through the <span class="term" data-ref="rtp-bridge">audio bridge</span>
           </span>
         </figcaption>
       </figure>
 
       <div class="callout">
-        <div><span class="chip" data-st="info">Trade-off</span></div>
+        <div><span class="chip" data-st="info">Why big companies still use both</span></div>
         <p>
-          B2BUAs hold per-call state for thousands of channels per host. Production stacks place Kamailio in front of FreeSWITCH or Asterisk to absorb 100k+ requests/s, TLS, and floods (Module&nbsp;07).
+          If a middleman server can do everything, why keep a forwarding server at all? Because holding full call and audio state in memory limits one middleman server to a few thousand calls. Production setups put a lightweight forwarding server like <strong>Kamailio</strong> in front of a pool of <strong>FreeSWITCH</strong> or <strong>Asterisk</strong> middleman servers so the front door can handle 100,000+ requests per second, absorb login and bot floods, manage encryption, and spread traffic evenly (Module&nbsp;07).
         </p>
       </div>
     </section>
 
     <section id="five-subsystems" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">PBX anatomy</span>
-        <h2>Every SIP PBX runs on five subsystems</h2>
+        <span class="sec-label">Phone system anatomy</span>
+        <h2>Every company phone system is built from five simple parts</h2>
       </div>
 
       <div class="reading-grid">
         <div class="prose">
           <p>
-            Asterisk, FreeSWITCH, and <code>make lab-05</code> share five subsystems:
+            Whether you open Asterisk, FreeSWITCH, or our Python sandbox (<code>make lab-05</code>), every company phone system (PBX — Private Branch Exchange) breaks down into the same five jobs:
           </p>
           <ol>
-            <li><strong>Registrar and location store:</strong> Challenges <code>REGISTER</code> with <code>401</code> Digest Auth and saves multi-device <code>AoR &rarr; contact</code> bindings in Redis TTL or SQL.</li>
-            <li><strong>Dialplan engine:</strong> Matches ordered Request-URI rules (<code>911</code>, <code>1XXX</code>, ring groups <code>2000</code>, voicemail <code>*97</code>, <code>+E.164</code> trunks) with Caller-ID rewrites and ACLs.</li>
-            <li><strong>B2BUA call engine:</strong> Terminates <strong>Leg&nbsp;A</strong>, originates <strong>Leg&nbsp;B</strong>, and maps <code>180</code>, <code>200</code>, <code>CANCEL</code>, <code>BYE</code>, and <code>re-INVITE</code>.</li>
-            <li><strong>RTP media bridge:</strong> Allocates port pairs (<code>:30000</code> / <code>:30002</code>), rewrites SDP, relays or transcodes voice, and runs silence timeouts.</li>
-            <li><strong>CDR ledger:</strong> Writes an immutable <span class="term" data-ref="cdr">CDR</span> on teardown with <code>duration</code>, <code>billsec</code>, disposition, and ITU-T Q.850 cause.</li>
+            <li><strong>Phonebook (Registrar and location store):</strong> Checks each phone's login (<code>REGISTER</code> challenged with a <code>401</code> Digest hash check so the raw password never crosses the wire) and saves which IP addresses currently belong to each extension in Redis (with an expiry timer) or SQL — including when one person logs in from both a desk phone and a mobile app.</li>
+            <li><strong>Routing rules (Dialplan engine):</strong> Reads the dialed number against an ordered rule list — emergency <code>911</code> first, office extensions <code>1XXX</code>, team ring groups like <code>2000</code>, voicemail <code>*97</code>, or outside international numbers like <code>+14155550199</code> (E.164 format) — while applying caller ID rewrites and permission checks.</li>
+            <li><strong>Call brain (B2BUA call engine):</strong> Holds <strong>Leg&nbsp;A</strong> to the caller and <strong>Leg&nbsp;B</strong> to the callee as separate conversations, translating ringing (<code>180</code>), answers (<code>200 OK</code>), cancellations (<code>CANCEL</code>), hang-ups (<code>BYE</code>), and mid-call updates (<code>re-INVITE</code>).</li>
+            <li><strong>Audio bridge (RTP media bridge):</strong> Opens a pair of audio ports (<code>:30000</code> / <code>:30002</code>), updates the audio address card (SDP — Session Description Protocol) on each side, forwards or converts voice formats, plays greetings, and triggers the 30-second dead-audio watchdog.</li>
+            <li><strong>Call log (CDR — Call Detail Record ledger):</strong> Writes one permanent billing and audit row when a call finishes, storing total <code>duration</code>, billable talk time (<code>billsec</code>), final status, and a standard telecom hang-up code (ITU-T Q.850, e.g. <code>16</code> = normal hang-up, <code>17</code> = busy).</li>
           </ol>
         </div>
         <aside class="margin-note">
-          <span class="mn-title">Why separate CSeq counters?</span>
-          A B2BUA can send <code>re-INVITE</code> or RFC&nbsp;4028 refreshes to Bob without touching Alice. One shared dialog would drift <code>CSeq</code> and trigger <code>500</code> errors.
+          <span class="mn-title">Why each leg gets its own message counter</span>
+          Because Leg&nbsp;A and Leg&nbsp;B have separate <code>CSeq</code> counters, the phone system can send a hold update (<code>re-INVITE</code>) or an RFC&nbsp;4028 keepalive check to Bob without ever bothering Alice. Sharing one counter across both phones would let them drift out of sync and trigger <code>500</code> errors.
         </aside>
       </div>
 
       <figure class="ve-figure">
         <div class="ve-frame">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">Five subsystems inside a SIP PBX</span>
-            <span class="ve-frame-meta">Dashed = signaling · solid = RTP · CDR written at teardown</span>
+            <span class="ve-frame-title">The five building blocks inside a company phone system (PBX)</span>
+            <span class="ve-frame-meta">Dashed = call setup (SIP) · solid = voice audio (RTP) · log written at hang-up</span>
           </div>
           <div class="ve-stage">
-            <svg viewBox="0 0 940 310" role="img" aria-label="Diagram of the five SIP PBX subsystems: Registrar and location store, dialplan engine, B2BUA call engine, RTP media bridge, and CDR ledger">
+            <svg viewBox="0 0 940 310" role="img" aria-label="Diagram of the five building blocks of a company phone system: Phonebook registrar, Routing rules dialplan, Call brain B2BUA, Audio bridge RTP relay, and Call log CDR ledger">
               <defs>
                 <marker id="m4-ah2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                   <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
@@ -342,58 +345,58 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
               </defs>
 
               <rect class="ve-bnd" x="150" y="16" width="640" height="278" rx="6" />
-              <text class="ve-bnd-t" x="164" y="36">SIP PBX core (five subsystems)</text>
+              <text class="ve-bnd-t" x="164" y="36">Company phone system core (five building blocks)</text>
 
               <g class="ve-n">
-                <rect class="box" x="16" y="106" width="108" height="70" rx="6" />
-                <text x="70" y="136" text-anchor="middle" font-size="13" font-weight="500">Caller UA</text>
+                <rect class="box" x="8" y="106" width="124" height="70" rx="6" />
+                <text x="70" y="136" text-anchor="middle" font-size="12.5" font-weight="500">Caller phone</text>
                 <text x="70" y="155" text-anchor="middle" font-size="10.5" class="mono dim">Leg A</text>
               </g>
               <g class="ve-n">
-                <rect class="box" x="816" y="106" width="108" height="70" rx="6" />
-                <text x="870" y="136" text-anchor="middle" font-size="13" font-weight="500">Target / trunk</text>
+                <rect class="box" x="808" y="106" width="124" height="70" rx="6" />
+                <text x="870" y="136" text-anchor="middle" font-size="12.5" font-weight="500">Callee / carrier</text>
                 <text x="870" y="155" text-anchor="middle" font-size="10.5" class="mono dim">Leg B</text>
               </g>
 
               <g class="ve-n">
-                <rect class="box" x="182" y="54" width="176" height="62" rx="6" />
-                <text x="270" y="80" text-anchor="middle" font-size="12.5" font-weight="500">1. Registrar and location</text>
-                <text x="270" y="99" text-anchor="middle" font-size="10.5" class="mono dim">Redis TTL · multi-contact</text>
+                <rect class="box" x="166" y="54" width="192" height="62" rx="6" />
+                <text x="262" y="80" text-anchor="middle" font-size="12.5" font-weight="500">1. Phonebook (Registrar)</text>
+                <text x="262" y="99" text-anchor="middle" font-size="10.5" class="mono dim">Redis TTL · multi-device</text>
               </g>
 
               <g class="ve-n">
-                <rect class="box" x="394" y="54" width="172" height="62" rx="6" />
-                <text x="480" y="80" text-anchor="middle" font-size="12.5" font-weight="500">2. Dialplan engine</text>
-                <text x="480" y="99" text-anchor="middle" font-size="10.5" class="mono dim">911 · 1XXX · 2000 · +E.164</text>
+                <rect class="box" x="374" y="54" width="192" height="62" rx="6" />
+                <text x="470" y="80" text-anchor="middle" font-size="12.5" font-weight="500">2. Routing (Dialplan)</text>
+                <text x="470" y="99" text-anchor="middle" font-size="10.5" class="mono dim">911 · 1XXX · 2000 · +1...</text>
               </g>
 
               <g class="ve-n" data-ref="cdr">
-                <rect class="box" x="602" y="54" width="166" height="62" rx="6" />
-                <text x="685" y="80" text-anchor="middle" font-size="12.5" font-weight="500">5. CDR ledger</text>
-                <text x="685" y="99" text-anchor="middle" font-size="10.5" class="mono dim">duration · billsec · Q.850</text>
+                <rect class="box" x="582" y="54" width="192" height="62" rx="6" />
+                <text x="678" y="80" text-anchor="middle" font-size="12.5" font-weight="500">5. Call log (CDR)</text>
+                <text x="678" y="99" text-anchor="middle" font-size="10.5" class="mono dim">duration · billsec · cause</text>
               </g>
 
               <g class="ve-n is-key" data-ref="b2bua-legs">
                 <rect class="box" x="284" y="148" width="372" height="58" rx="6" />
-                <text x="470" y="173" text-anchor="middle" font-size="13.5" font-weight="500">3. B2BUA call engine (UAS Leg A &harr; UAC Leg B)</text>
-                <text x="470" y="191" text-anchor="middle" font-size="10.5" class="mono dim">Maps 180 / 200 / CANCEL / BYE · RFC 4028 timers</text>
+                <text x="470" y="173" text-anchor="middle" font-size="13.5" font-weight="500">3. Call brain (B2BUA: Leg A &harr; Leg B)</text>
+                <text x="470" y="191" text-anchor="middle" font-size="10.5" class="mono dim">Maps 180 / 200 / CANCEL / BYE · Session timers</text>
               </g>
 
               <g class="ve-n is-ok" data-ref="rtp-bridge">
                 <rect class="box" x="284" y="226" width="372" height="54" rx="6" />
-                <text x="470" y="250" text-anchor="middle" font-size="13.5" font-weight="500">4. RTP media bridge (:30000 &harr; :30002)</text>
-                <text x="470" y="268" text-anchor="middle" font-size="10.5" class="mono dim">Relay · Transcode · IVR/MoH · RTP timeout watchdog</text>
+                <text x="470" y="250" text-anchor="middle" font-size="13.5" font-weight="500">4. Audio bridge (RTP relay :30000 &harr; :30002)</text>
+                <text x="470" y="268" text-anchor="middle" font-size="10.5" class="mono dim">Relay · Convert codecs · Hold music · 30 s watchdog</text>
               </g>
 
-              <path class="ve-e is-sig is-hot" data-ref="b2bua-legs" d="M 124 134 L 284 166" style="color:var(--accent)" marker-end="url(#m4-ah2)" />
-              <path class="ve-e is-sig is-info" data-ref="b2bua-legs" d="M 656 166 L 816 134" style="color:var(--info)" marker-end="url(#m4-ah2)" />
+              <path class="ve-e is-sig is-hot" data-ref="b2bua-legs" d="M 132 134 L 284 166" style="color:var(--accent)" marker-end="url(#m4-ah2)" />
+              <path class="ve-e is-sig is-info" data-ref="b2bua-legs" d="M 656 166 L 808 134" style="color:var(--info)" marker-end="url(#m4-ah2)" />
 
-              <path class="ve-e is-ok" data-ref="rtp-bridge" d="M 124 160 L 180 253 L 284 253" style="color:var(--ok)" marker-end="url(#m4-ah2)" />
-              <path class="ve-e is-ok" data-ref="rtp-bridge" d="M 656 253 L 760 253 L 816 160" style="color:var(--ok)" marker-end="url(#m4-ah2)" />
+              <path class="ve-e is-ok" data-ref="rtp-bridge" d="M 132 160 L 180 253 L 284 253" style="color:var(--ok)" marker-end="url(#m4-ah2)" />
+              <path class="ve-e is-ok" data-ref="rtp-bridge" d="M 656 253 L 760 253 L 808 160" style="color:var(--ok)" marker-end="url(#m4-ah2)" />
 
-              <path class="ve-e is-sig" d="M 332 148 L 286 116" style="color:var(--border-bright)" marker-end="url(#m4-ah2)" />
-              <path class="ve-e is-sig" d="M 480 148 L 480 116" style="color:var(--border-bright)" marker-end="url(#m4-ah2)" />
-              <path class="ve-e is-sig" data-ref="cdr" d="M 608 148 L 656 116" style="color:var(--accent)" marker-end="url(#m4-ah2)" />
+              <path class="ve-e is-sig" d="M 332 148 L 278 116" style="color:var(--border-bright)" marker-end="url(#m4-ah2)" />
+              <path class="ve-e is-sig" d="M 470 148 L 470 116" style="color:var(--border-bright)" marker-end="url(#m4-ah2)" />
+              <path class="ve-e is-sig" data-ref="cdr" d="M 608 148 L 662 116" style="color:var(--accent)" marker-end="url(#m4-ah2)" />
               <path class="ve-e is-sig" data-ref="rtp-bridge" d="M 470 206 L 470 226" style="color:var(--ok)" marker-end="url(#m4-ah2)" />
             </svg>
           </div>
@@ -401,7 +404,7 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            The <span class="term" data-ref="b2bua-legs">B2BUA call engine</span> queries the dialplan and location store, wires ports in the <span class="term" data-ref="rtp-bridge">RTP media bridge</span>, and writes a <span class="term" data-ref="cdr">CDR</span> when either leg ends or times out
+            The <span class="term" data-ref="b2bua-legs">Call brain (B2BUA)</span> checks the Phonebook and Routing rules, connects voice ports in the <span class="term" data-ref="rtp-bridge">Audio bridge</span>, and writes a <span class="term" data-ref="cdr">Call log (CDR)</span> when either side hangs up or times out
           </span>
         </figcaption>
       </figure>
@@ -409,33 +412,33 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
 
     <section id="forking-cdr" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">Forking and CDRs</span>
-        <h2>First 200 OK wins a forked ring group; losers get CANCEL, not BYE</h2>
+        <span class="sec-label">Ring groups and logs</span>
+        <h2>How one number rings three desks at once, and how calls are billed</h2>
       </div>
 
       <div class="reading-grid">
         <div class="prose">
           <p>
-            Dialing ring group <code>2000</code> triggers <span class="term" data-ref="forking">parallel forking</span>: three separate Leg&nbsp;B <code>INVITE</code>s go to <code>1001</code>, <code>1002</code>, and <code>1003</code>.
+            Suppose someone dials extension <code>2000</code> for your sales team, and you want three desks (<code>1001</code>, <code>1002</code>, and <code>1003</code>) to ring simultaneously. The phone system places three separate Leg&nbsp;B <code>INVITE</code> calls at the exact same moment — a technique called <span class="term" data-ref="forking">parallel forking</span>.
           </p>
           <p>
-            When <code>1002</code> answers <code>200 OK</code>, the PBX bridges Alice to <code>1002</code> and sends <span class="term" data-ref="cancel">CANCEL</span> to <code>1001</code> and <code>1003</code> (RFC&nbsp;3261 &sect;9, yielding <code>487 Request Terminated</code>). <code>BYE</code> applies only after <code>200 OK</code>.
+            The instant desk <code>1002</code> picks up (<code>200 OK</code>), the phone system connects Alice's voice to <code>1002</code> and immediately sends <span class="term" data-ref="cancel">CANCEL</span> to <code>1001</code> and <code>1003</code> so they stop ringing (they reply <code>200 OK</code> plus <code>487 Request Terminated</code>). Why <code>CANCEL</code> and not <code>BYE</code>? In SIP (RFC&nbsp;3261 &sect;9), <code>CANCEL</code> stops a phone that is still ringing before <code>200 OK</code>, whereas <code>BYE</code> hangs up a call that has already been answered.
           </p>
         </div>
         <aside class="margin-note">
-          <span class="mn-title">Two phones answer at once</span>
-          If <code>1003</code> returns <code>200 OK</code> 5&nbsp;ms after <code>1002</code> before <code>CANCEL</code> arrives, the B2BUA sends <code>ACK</code> then <code>BYE</code> to close the losing branch.
+          <span class="mn-title">What if two desks pick up at once?</span>
+          If desk <code>1003</code> sends <code>200 OK</code> 5&nbsp;ms after <code>1002</code> before <code>CANCEL</code> arrives, desk <code>1003</code> has already answered. The phone system sends <code>ACK</code> and then <code>BYE</code> to hang up the losing desk cleanly.
         </aside>
       </div>
 
       <figure class="ve-figure">
         <div class="ve-frame">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">Parallel forking on ring group 2000</span>
-            <span class="ve-frame-meta">RFC 3261 &sect;9 (CANCEL) · 487 Request Terminated</span>
+            <span class="ve-frame-title">Ringing three phones at once (parallel forking on extension 2000)</span>
+            <span class="ve-frame-meta">RFC 3261 &sect;9 (CANCEL stops ringing) · 487 Request Terminated</span>
           </div>
           <div class="ve-stage">
-            <svg viewBox="0 0 940 318" role="img" aria-label="Call ladder showing caller dialing 2000, B2BUA forking INVITE to 1001, 1002, and 1003, 1002 answering 200 OK, and B2BUA sending CANCEL to 1001 and 1003">
+            <svg viewBox="0 0 940 318" role="img" aria-label="Call ladder showing caller dialing sales group 2000, phone system ringing extensions 1001, 1002, and 1003 at once, 1002 picking up first with 200 OK, and the phone system sending CANCEL to 1001 and 1003">
               <defs>
                 <marker id="m4-f-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                   <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
@@ -449,22 +452,22 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
               </g>
               <g class="ve-n is-key" data-ref="b2bua-legs forking">
                 <rect class="box" x="262" y="14" width="156" height="40" rx="5" />
-                <text x="340" y="39" text-anchor="middle" font-size="13" font-weight="500">B2BUA PBX</text>
+                <text x="340" y="39" text-anchor="middle" font-size="13" font-weight="500">Phone system (PBX)</text>
                 <line x1="340" y1="54" x2="340" y2="300" stroke="var(--accent)" stroke-dasharray="4 4" />
               </g>
               <g class="ve-n" data-ref="forking cancel">
                 <rect class="box" x="506" y="14" width="114" height="40" rx="5" />
-                <text x="563" y="39" text-anchor="middle" font-size="13" font-weight="500">Ext 1001</text>
+                <text x="563" y="39" text-anchor="middle" font-size="13" font-weight="500">Desk 1001</text>
                 <line x1="563" y1="54" x2="563" y2="300" stroke="var(--border-bright)" stroke-dasharray="4 4" />
               </g>
               <g class="ve-n is-ok" data-ref="forking">
                 <rect class="box" x="652" y="14" width="114" height="40" rx="5" />
-                <text x="709" y="39" text-anchor="middle" font-size="13" font-weight="500">Ext 1002</text>
+                <text x="709" y="39" text-anchor="middle" font-size="13" font-weight="500">Desk 1002</text>
                 <line x1="709" y1="54" x2="709" y2="300" stroke="var(--ok)" stroke-dasharray="4 4" />
               </g>
               <g class="ve-n" data-ref="forking cancel">
                 <rect class="box" x="798" y="14" width="114" height="40" rx="5" />
-                <text x="855" y="39" text-anchor="middle" font-size="13" font-weight="500">Ext 1003</text>
+                <text x="855" y="39" text-anchor="middle" font-size="13" font-weight="500">Desk 1003</text>
                 <line x1="855" y1="54" x2="855" y2="300" stroke="var(--border-bright)" stroke-dasharray="4 4" />
               </g>
 
@@ -473,11 +476,11 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
 
               <g data-ref="forking">
                 <path class="ve-e is-info" d="M 340 106 L 559 106" style="color:var(--info)" marker-end="url(#m4-f-ah)" />
-                <text x="450" y="99" text-anchor="middle" font-size="10.5" class="mono">INVITE (Leg B1)</text>
+                <text x="450" y="99" text-anchor="middle" font-size="10.5" class="mono">Ring Desk 1001 (B1)</text>
                 <path class="ve-e is-info" d="M 340 124 L 705 124" style="color:var(--info)" marker-end="url(#m4-f-ah)" />
-                <text x="615" y="118" text-anchor="middle" font-size="10.5" class="mono">INVITE (Leg B2)</text>
+                <text x="615" y="118" text-anchor="middle" font-size="10.5" class="mono">Ring Desk 1002 (B2)</text>
                 <path class="ve-e is-info" d="M 340 142 L 851 142" style="color:var(--info)" marker-end="url(#m4-f-ah)" />
-                <text x="775" y="136" text-anchor="middle" font-size="10.5" class="mono">INVITE (Leg B3)</text>
+                <text x="775" y="136" text-anchor="middle" font-size="10.5" class="mono">Ring Desk 1003 (B3)</text>
               </g>
 
               <path class="ve-e is-sig" d="M 709 166 L 344 166" style="color:var(--border-bright)" marker-end="url(#m4-f-ah)" />
@@ -485,9 +488,9 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
               <text x="213" y="167" text-anchor="middle" font-size="10.5" class="mono dim">180 Ringing</text>
 
               <path class="ve-e is-ok" data-ref="forking" d="M 709 202 L 344 202" style="color:var(--ok)" marker-end="url(#m4-f-ah)" />
-              <text x="530" y="195" text-anchor="middle" font-size="11" class="mono">200 OK (1002 answers first)</text>
+              <text x="530" y="195" text-anchor="middle" font-size="11" class="mono">200 OK (1002 picks up first)</text>
               <path class="ve-e is-ok" data-ref="b2bua-legs" d="M 340 212 L 94 212" style="color:var(--ok)" marker-end="url(#m4-f-ah)" />
-              <text x="213" y="205" text-anchor="middle" font-size="11" class="mono">200 OK (Leg A)</text>
+              <text x="213" y="205" text-anchor="middle" font-size="11" class="mono">200 OK (Leg A answered)</text>
 
               <g data-ref="cancel">
                 <path class="ve-e is-risk" d="M 340 240 L 559 240" style="color:var(--risk)" marker-end="url(#m4-f-ah)" />
@@ -497,33 +500,39 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
               </g>
 
               <path class="ve-e is-ok" data-ref="rtp-bridge" d="M 94 288 L 705 288" style="color:var(--ok)" marker-end="url(#m4-f-ah)" />
-              <text x="400" y="281" text-anchor="middle" font-size="11" class="mono">RTP bridged: Caller &harr; PBX bridge &harr; Ext 1002</text>
+              <text x="400" y="281" text-anchor="middle" font-size="11" class="mono">Voice bridged: Caller &harr; PBX audio bridge &harr; Desk 1002</text>
             </svg>
           </div>
         </div>
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            <span class="term" data-ref="forking">Parallel forking</span> rings all three phones at once, and the first <code>200 OK</code> sends <span class="term" data-ref="cancel">CANCEL</span> to <code>1001</code> and <code>1003</code>
+            <span class="term" data-ref="forking">Parallel forking</span> rings three desks at once, and the moment <code>1002</code> picks up, the server sends <span class="term" data-ref="cancel">CANCEL</span> to silence <code>1001</code> and <code>1003</code>
           </span>
         </figcaption>
       </figure>
+
+      <div class="prose">
+        <p>
+          Every finished call leaves one row in the <span class="term" data-ref="cdr">call log (CDR)</span>. Watch the difference between the two time columns: <code>duration</code> counts the whole life of the call (ring time plus talk time), while <code>billsec</code> counts only the seconds after someone actually answered. If nobody picked up, <code>billsec</code> is always <code>0</code>.
+        </p>
+      </div>
 
       <div class="table-wrap" data-ref="cdr">
         <table class="ve-table">
           <thead>
             <tr>
-              <th>Scenario</th>
-              <th>Disposition</th>
+              <th>What happened</th>
+              <th>Status</th>
               <th class="num">Ring time</th>
               <th class="num">Duration</th>
-              <th class="num">Billsec</th>
-              <th>Q.850 cause</th>
+              <th class="num">Billsec (talk)</th>
+              <th>Hang-up code (Q.850)</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>Answered call (42&nbsp;s talk after 14&nbsp;s ring)</td>
+              <td>Answered call (rang 14&nbsp;s, talked 42&nbsp;s)</td>
               <td><span class="chip" data-st="ok">Answered</span></td>
               <td class="num">14 s</td>
               <td class="num">56 s</td>
@@ -531,7 +540,7 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
               <td><code>16</code> Normal clearing</td>
             </tr>
             <tr>
-              <td>Callee busy (<code>486 Busy Here</code>)</td>
+              <td>Other side busy (<code>486 Busy Here</code>)</td>
               <td><span class="chip" data-st="warn">Busy</span></td>
               <td class="num">6 s</td>
               <td class="num">6 s</td>
@@ -539,7 +548,7 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
               <td><code>17</code> User busy</td>
             </tr>
             <tr>
-              <td>Caller hangs up while ringing (<code>CANCEL</code> / <code>487</code>)</td>
+              <td>Caller hung up while ringing (<code>CANCEL</code> / <code>487</code>)</td>
               <td><span class="chip" data-st="info">No answer</span></td>
               <td class="num">9 s</td>
               <td class="num">9 s</td>
@@ -547,7 +556,7 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
               <td><code>16</code> Originator cancel</td>
             </tr>
             <tr>
-              <td>Battery dies mid-call in B2BUA (RTP timeout)</td>
+              <td>Phone battery died mid-call in middleman server (30&nbsp;s watchdog)</td>
               <td><span class="chip" data-st="ok">Answered</span></td>
               <td class="num">8 s</td>
               <td class="num">65 s</td>
@@ -562,91 +571,94 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
     <section id="lab-04" class="section-block">
       <div class="sec-head">
         <span class="sec-label">Live lab</span>
-        <h2>Lab 04: Dialplan, parallel forking, and CDR sandbox</h2>
+        <h2>Lab 04: Compare a forwarding server against a middleman phone system</h2>
       </div>
 
       <div class="prose">
         <p>
-          Compare <strong>Proxy</strong> and <strong>B2BUA</strong> modes across dialplan rules, <code>2000</code> forking, <code>*97</code> voicemail, and dead-media CDRs.
+          Test dialing extensions, team ring group <code>2000</code>, voicemail <code>*97</code>, and dead-battery drops in both architectures to see what changes on the wire and inside the call log.
         </p>
       </div>
 
       <figure class="ve-figure">
         <div class="ve-frame" id="lab04-root">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">Dialplan, forking, and CDR simulator</span>
+            <span class="ve-frame-title">Routing rules, ring group, and call-log simulator</span>
             <div class="btn-row" id="lab04-status-bar">
-              <span class="chip" data-st="info" id="lab04-badge">Challenge: run B2BUA on 2000 (answered and unanswered)</span>
+              <span class="chip" data-st="info" id="lab04-badge">Challenge: run Middleman (B2BUA) on ring group 2000 (answered and unanswered)</span>
             </div>
           </div>
 
           <div class="lab-panel" style="border-top:none;border-bottom:1px solid var(--border);">
+            <div class="lab-readout">
+              <strong>Try this:</strong> Switch to <strong>Middleman server (B2BUA PBX)</strong> and dial <code>2000</code> (Sales ring group) to watch one call split into three branches where the losers get <code>CANCEL</code>. Then change Call outcome to <code>Busy</code> or <code>Caller hangs up while ringing</code> to see <code>billsec</code> drop to <code>0</code>, and compare <code>Battery dies mid-call</code> in both modes.
+            </div>
             <div class="lab-grid">
               <div class="control-group">
-                <label>Architecture mode</label>
+                <label>Server mode</label>
                 <div class="btn-row" id="lab04-mode-btns">
-                  <button class="btn-toggle" type="button" data-mode="proxy" aria-pressed="true">Stateful SIP proxy</button>
-                  <button class="btn-toggle" type="button" data-mode="b2bua" aria-pressed="false">B2BUA PBX core</button>
+                  <button class="btn-toggle" type="button" data-mode="proxy" aria-pressed="true">Forwarding server (SIP proxy)</button>
+                  <button class="btn-toggle" type="button" data-mode="b2bua" aria-pressed="false">Middleman server (B2BUA PBX)</button>
                 </div>
               </div>
 
               <div class="control-group">
-                <label for="lab04-dial">Dialed number</label>
+                <label for="lab04-dial">Number dialed</label>
                 <select id="lab04-dial">
-                  <option value="1001">1001 — Alice desk (1 contact)</option>
-                  <option value="1002">1002 — Bob multi-device (desk + mobile)</option>
-                  <option value="2000">2000 — Sales ring group (parallel fork x3)</option>
-                  <option value="*97">*97 — Voicemail / IVR (local media answer)</option>
-                  <option value="+14155550199">+14155550199 — Outbound PSTN trunk</option>
-                  <option value="911">911 — Emergency E911 override</option>
+                  <option value="1001">1001 — Alice's desk phone (1 device)</option>
+                  <option value="1002">1002 — Bob's desk + mobile app (2 devices)</option>
+                  <option value="2000">2000 — Sales ring group (3 desks at once)</option>
+                  <option value="*97">*97 — Voicemail menu (server must answer)</option>
+                  <option value="+14155550199">+14155550199 — Real outside phone number</option>
+                  <option value="911">911 — Emergency priority route</option>
                 </select>
               </div>
 
               <div class="control-group">
                 <label for="lab04-outcome">Call outcome</label>
                 <select id="lab04-outcome">
-                  <option value="answered">Answered (42 s talk after ring)</option>
+                  <option value="answered">Answered (42 s conversation after ringing)</option>
                   <option value="busy">Busy (486 Busy Here)</option>
-                  <option value="cancel">Caller hangup while ringing (&rarr; CANCEL)</option>
-                  <option value="rtp_timeout">Battery dies mid-call (&rarr; RTP timeout)</option>
+                  <option value="cancel">Caller hangs up while ringing (&rarr; CANCEL)</option>
+                  <option value="rtp_timeout">Battery dies mid-call (&rarr; dead audio)</option>
                 </select>
               </div>
             </div>
 
             <div class="btn-row" id="lab04-checklist">
-              <span class="chip" id="lab04-chk-fork">1. B2BUA on 2000</span>
-              <span class="chip" id="lab04-chk-ans">2. Answered CDR</span>
-              <span class="chip" id="lab04-chk-unans">3. Unanswered or cancelled CDR</span>
+              <span class="chip" id="lab04-chk-fork">1. Middleman (B2BUA) on 2000</span>
+              <span class="chip" id="lab04-chk-ans">2. Inspect answered call log</span>
+              <span class="chip" id="lab04-chk-unans">3. Inspect unanswered or cancelled call log</span>
             </div>
           </div>
 
           <div class="ve-stage">
-            <svg id="lab04-svg" viewBox="0 0 920 340" role="img" aria-label="Dynamic call topology showing SIP legs, Call-IDs, forked branches, CANCEL arrows, and RTP media path"></svg>
+            <svg id="lab04-svg" viewBox="0 0 920 340" role="img" aria-label="Dynamic call diagram showing SIP call legs, Call-IDs, ring-group branches, CANCEL messages, and voice audio path"></svg>
           </div>
 
           <div class="kpis" id="lab04-kpis">
             <div class="kpi">
-              <span class="kpi-label">Active legs</span>
+              <span class="kpi-label">Active call legs</span>
               <span class="kpi-val" id="lab04-kpi-legs">1</span>
-              <span class="kpi-sub" id="lab04-kpi-legs-sub">Single dialog</span>
+              <span class="kpi-sub" id="lab04-kpi-legs-sub">Single call</span>
             </div>
             <div class="kpi">
               <span class="kpi-label">Distinct Call-IDs</span>
               <span class="kpi-val" id="lab04-kpi-cids">1</span>
-              <span class="kpi-sub" id="lab04-kpi-cids-sub">Shared A and B</span>
+              <span class="kpi-sub" id="lab04-kpi-cids-sub">Shared across A and B</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">RTP bridge</span>
+              <span class="kpi-label">Voice audio path</span>
               <span class="kpi-val" id="lab04-kpi-rtp">Direct</span>
-              <span class="kpi-sub" id="lab04-kpi-rtp-sub">Proxy bypassed</span>
+              <span class="kpi-sub" id="lab04-kpi-rtp-sub">Skips server</span>
             </div>
             <div class="kpi">
               <span class="kpi-label">Duration / billsec</span>
               <span class="kpi-val" id="lab04-kpi-bill">56 s / 42 s</span>
-              <span class="kpi-sub" id="lab04-kpi-bill-sub">Ring + talk</span>
+              <span class="kpi-sub" id="lab04-kpi-bill-sub">Total / billable talk</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Disposition</span>
+              <span class="kpi-label">Final status</span>
               <span class="kpi-val" id="lab04-kpi-disp">Answered</span>
               <span class="kpi-sub" id="lab04-kpi-q850">Q.850 16</span>
             </div>
@@ -656,11 +668,11 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
             <div class="lab-readout" id="lab04-summary"></div>
             <div class="split-2">
               <div>
-                <div class="sec-label" style="margin-bottom:0.4rem;">SIP signaling and dialplan trace</div>
+                <div class="sec-label" style="margin-bottom:0.4rem;">Call setup messages and routing trace</div>
                 <pre><code id="lab04-trace"></code></pre>
               </div>
               <div>
-                <div class="sec-label" style="margin-bottom:0.4rem;">SQL CDR record (JSON)</div>
+                <div class="sec-label" style="margin-bottom:0.4rem;">Saved call log row (CDR JSON)</div>
                 <pre><code id="lab04-cdr"></code></pre>
               </div>
             </div>
@@ -669,7 +681,7 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            Run <strong>B2BUA</strong> mode on ring group <code>2000</code> and inspect both an answered CDR and an unanswered or cancelled CDR to pass the check
+            Switch to <strong>Middleman server (B2BUA PBX)</strong> on ring group <code>2000</code> and compare both an answered call log and an unanswered or cancelled call log to pass the lab
           </span>
         </figcaption>
       </figure>
@@ -678,27 +690,27 @@ From: &lt;sip:1001@pbx.local&gt;;tag=pbx-uac-71
     <section id="socratic-check" class="section-block">
       <div class="sec-head">
         <span class="sec-label">Checks</span>
-        <h2>Check your B2BUA intuition</h2>
+        <h2>Check your phone system design intuition</h2>
       </div>
       <div data-socratic-module="m4-proxy-vs-b2bua"></div>
 
       <div class="callout">
         <div><span class="chip" data-st="ok">Done when</span></div>
         <p>
-          You can list the five PBX subsystems, explain separate Leg&nbsp;A/B <code>Call-ID</code>s, explain <code>CANCEL</code> vs <code>BYE</code> on forking, and compute <code>duration</code> vs <code>billsec</code>.
+          You can explain why a company phone system splits calls into Leg&nbsp;A and Leg&nbsp;B as a middleman (B2BUA), name its five building blocks, explain why ring groups send <code>CANCEL</code> instead of <code>BYE</code>, and calculate <code>duration</code> vs <code>billsec</code>.
         </p>
       </div>
     </section>
 
     <nav class="module-pager" aria-label="Module navigation">
-      <a class="btn" href="./03-nat-traversal.html">&larr; Module 03: NAT and one-way audio</a>
-      <a class="btn-primary" href="./05-pbx-call-control.html">Module 05: PBX call control &rarr;</a>
+      <a class="btn" href="./03-nat-traversal.html">&larr; Module 03: Why calls go one-way behind a router</a>
+      <a class="btn-primary" href="./05-pbx-call-control.html">Module 05: Hold music, transfers, and group calls &rarr;</a>
     </nav>
   </main>
 
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <span>Module 04 · Proxy vs B2BUA · RFC 3261 / 7092 / 4028</span>
+      <span>Module 04 · Forwarding calls vs sitting in the middle · RFC 3261 / 7092 / 4028</span>
       <span><a href="../index.html">Overview</a> · <a href="../tutor.html">Tutor</a></span>
     </div>
   </footer>
