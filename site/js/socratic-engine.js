@@ -238,7 +238,7 @@
   const updateHeaderPill = (prog) => {
     const st = overallStats(prog);
     for (const el of document.querySelectorAll('[data-skill-pill]')) {
-      el.textContent = `Mastery ${st.pct}% (${st.masteredCount}/${st.moduleCount})`;
+      el.textContent = `${st.pct}% · ${st.masteredCount}/${st.moduleCount}`;
     }
   };
 
@@ -281,22 +281,25 @@
       })
       .join('');
 
+    const hideWorkbench = Boolean(opts.hideWorkbenchLink || container.dataset.hideWorkbenchLink === 'true');
+    const workbenchBtn = hideWorkbench ? '' : `<a class="btn" href="${prefix}tutor.html">Open tutor</a>`;
+
     container.innerHTML = `
       <div class="skill-map-box">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;">
           <div>
-            <span class="sec-label">Evidence-Gated Skill Map</span>
-            <h3 style="margin:0.2rem 0 0;">Overall Mastery: <span class="mono" style="color:var(--accent);">${st.pct}%</span> (${st.masteredCount} of ${st.moduleCount} modules at &ge; ${st.target}/5)</h3>
+            <span class="sec-label">Skill map</span>
+            <h3 style="margin:4px 0 0;">Overall mastery: <span class="mono" style="color:var(--accent);">${st.pct}%</span> (${st.masteredCount} of ${st.moduleCount} at &ge; ${st.target}/5)</h3>
           </div>
           <div class="btn-row">
-            <a class="btn" href="${prefix}tutor.html">Open Socratic Workbench</a>
-            <button class="btn" type="button" data-copy-handoff>Copy AI Handoff</button>
+            ${workbenchBtn}
+            <button class="btn" type="button" data-copy-handoff>Copy handoff</button>
           </div>
         </div>
         <div class="skill-rows">${rowsHtml}</div>
         <details>
-          <summary style="cursor:pointer;font:500 var(--t-label) var(--font-mono);color:var(--text-dim);">ASCII Skill Map (for CLI / AI resume)</summary>
-          <pre class="ascii-map" style="margin-top:0.65rem;">${escapeHtml(formatAsciiMap(prog))}</pre>
+          <summary style="cursor:pointer;font:400 var(--t-label) var(--font-mono);color:var(--text-dim);">ASCII skill map (CLI / chat resume)</summary>
+          <pre class="ascii-map" style="margin-top:10px;">${escapeHtml(formatAsciiMap(prog))}</pre>
         </details>
       </div>
     `;
@@ -306,12 +309,12 @@
       const text = buildAiHandoff(loadProgress());
       try {
         await navigator.clipboard.writeText(text);
-        btn.textContent = 'Copied Handoff';
+        btn.textContent = 'Copied';
         setTimeout(() => {
-          btn.textContent = 'Copy AI Handoff';
+          btn.textContent = 'Copy handoff';
         }, 1800);
       } catch {
-        window.prompt('Copy this AI Socratic Tutor handoff block:', text);
+        window.prompt('Copy handoff block:', text);
       }
     });
   };
@@ -379,14 +382,14 @@
       }
 
       const labChip = entry.lab_passed
-        ? '<span class="chip" data-st="ok">Interactive Lab Verified</span>'
-        : '<span class="chip" data-st="info">Lab Pending</span>';
+        ? '<span class="chip" data-st="ok">Lab verified</span>'
+        : '<span class="chip" data-st="info">Lab pending</span>';
 
       container.innerHTML = `
         <div class="socratic-panel">
           <div class="socratic-head">
             <div>
-              <span class="sec-label">Module ${mod.num} Socratic Checks · Level ${entry.level}/5 (${LEVEL_LABELS[entry.level]})</span>
+              <span class="sec-label">Module ${mod.num} checks · Level ${entry.level}/5 (${LEVEL_LABELS[entry.level]})</span>
             </div>
             <div class="btn-row">${labChip}<span class="chip">${entry.checks.length}/${mod.checks.length} checks</span></div>
           </div>
@@ -396,11 +399,11 @@
             <p class="socratic-context">${escapeHtml(check.prompt)}</p>
             <div class="socratic-options">${optionsHtml}</div>
             ${feedbackHtml}
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;padding-top:0.5rem;border-top:1px solid var(--border);">
-              <span class="socratic-context" style="margin:0;">Lab acceptance check: ${escapeHtml(mod.labChallenge)}</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border);">
+              <span class="socratic-context">Lab goal: ${escapeHtml(mod.labChallenge)}</span>
               <div class="btn-row">
-                ${!st.solved && !st.revealed ? '<button type="button" class="btn" data-just-tell>Just Tell Me</button>' : ''}
-                ${activeCheckIdx < mod.checks.length - 1 ? '<button type="button" class="btn-primary" data-next-check>Next Check &rarr;</button>' : '<a class="btn-primary" href="../tutor.html">Open Full Tutor &amp; Skill Map &rarr;</a>'}
+                ${!st.solved && !st.revealed ? '<button type="button" class="btn" data-just-tell>Show answer</button>' : ''}
+                ${activeCheckIdx < mod.checks.length - 1 ? '<button type="button" class="btn-primary" data-next-check>Next check &rarr;</button>' : '<a class="btn-primary" href="../tutor.html">Open tutor &rarr;</a>'}
               </div>
             </div>
           </div>

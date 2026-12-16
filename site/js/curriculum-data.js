@@ -10,15 +10,15 @@ window.TELEPHONY_CURRICULUM = {
     {
       id: 'm0-copper-packets',
       num: '00',
-      act: 'Act I · Voice & Protocol Foundations',
-      shortTitle: 'Copper to Packets',
-      title: 'From Copper Wires to Packets',
+      act: 'Act 1 · Voice and protocol basics',
+      shortTitle: 'Copper to packets',
+      title: 'Copper wires to packets',
       href: 'modules/00-copper-to-packets.html',
       pythonLab: 'labs/03-rtp-jitter-dtmf',
       labCmd: 'make lab-03',
       rfcs: ['ITU-T G.711', 'ITU-T Q.850', 'RFC 3398'],
-      summary: 'Why PSTN samples speech at 8 kHz (64 kbps G.711), how FXS/FXO copper loops work, and why SIP mirrors SS7 ISUP call states.',
-      labChallenge: 'In the Voice Packetizer instrument, set G.711 PCMU at 10 ms vs 20 ms ptime to observe header overhead jump from 20% to 33.3% (96 kbps wire rate), then verify an 8 kHz Nyquist-safe sample rate.',
+      summary: 'Why phone lines sample at 8 kHz (64 kbps G.711), how FXS and FXO work, and how SIP maps to SS7 ISUP.',
+      labChallenge: 'Compare G.711 at 10 ms vs 20 ms ptime (96 kbps vs 80 kbps wire rate) at 8 kHz sample rate.',
       checks: [
         {
           id: 'm0-predict',
@@ -92,15 +92,15 @@ window.TELEPHONY_CURRICULUM = {
     {
       id: 'm1-sip-signaling',
       num: '01',
-      act: 'Act I · Voice & Protocol Foundations',
-      shortTitle: 'SIP Signaling & FSM',
-      title: 'SIP Signaling, Routing Headers & the 32-Second Drop',
+      act: 'Act 1 · Voice and protocol basics',
+      shortTitle: 'SIP signaling',
+      title: 'SIP signaling and the 32-second drop',
       href: 'modules/01-sip-signaling.html',
       pythonLab: 'labs/01-sip-parser-fsm',
       labCmd: 'make lab-01',
       rfcs: ['RFC 3261', 'RFC 2617 / 7616'],
-      summary: 'REGISTER Digest auth, Transaction vs Dialog identity, Via vs Record-Route vs Contact, and why missing 2xx ACK drops calls at 32 seconds.',
-      labChallenge: 'In the SIP Call Ladder & Timer Simulator, inject a broken Contact IP, observe Timer G retransmissions hit the 32.0 s wall, then restore Contact or Record-Route so ACK completes the dialog.',
+      summary: 'REGISTER Digest auth, transactions vs dialogs, Via vs Record-Route vs Contact, and why missing ACK drops calls at 32 s.',
+      labChallenge: 'Trigger the 32.0 s drop with a private Contact IP, then restore Contact or Record-Route so ACK arrives.',
       checks: [
         {
           id: 'm1-predict',
@@ -117,7 +117,7 @@ window.TELEPHONY_CURRICULUM = {
           correct: 'b',
           probes: [
             'Not quite. Look at which header routed Bob\'s 200 OK back to Alice (the hop-by-hop return stack) versus which header tells Alice where to send the 2xx ACK.',
-            'In RFC 3261, responses always follow the Via stack back. An ACK to a 2xx is a brand-new end-to-end request routed to the remote Contact URI (or Record-Route set) — NOT the Via header!'
+            'In RFC 3261, responses follow the Via stack back. A 2xx ACK is a separate end-to-end request routed to the remote Contact URI (or Record-Route set), not the Via header.'
           ],
           reveal: '200 OK follows Via headers hop-by-hop back to Alice. Alice\'s 2xx ACK is routed to Bob\'s Contact URI (unless a proxy added Record-Route). If Contact holds an unroutable private IP, ACK vanishes and Bob tears down the dialog after Timer H (64 * T1 = 32 s).'
         },
@@ -174,15 +174,15 @@ window.TELEPHONY_CURRICULUM = {
     {
       id: 'm2-sdp-rtp-quality',
       num: '02',
-      act: 'Act I · Voice & Protocol Foundations',
-      shortTitle: 'SDP, RTP & Voice Quality',
-      title: 'SDP Offer/Answer, RTP Streams, Jitter Buffers & DTMF',
+      act: 'Act 1 · Voice and protocol basics',
+      shortTitle: 'SDP, RTP, and quality',
+      title: 'SDP, RTP, jitter buffers, and DTMF',
       href: 'modules/02-sdp-rtp-quality.html',
       pythonLab: 'labs/03-rtp-jitter-dtmf',
       labCmd: 'make lab-03',
       rfcs: ['RFC 3264', 'RFC 3550', 'RFC 4733', 'ITU-T G.107 / G.114'],
-      summary: 'SDP codec negotiation, 12-byte RTP headers, RFC 3550 jitter math, jitter-buffer vs latency trade-offs, MOS/R-factor, and RFC 4733 DTMF.',
-      labChallenge: 'In the RTP Jitter & MOS Simulator, set Network Jitter to 35 ms and WAN delay to 45 ms, then tune the Jitter Buffer so packet late-drops stay under 2% AND Mouth-to-Ear delay stays <= 150 ms (MOS >= 3.9).',
+      summary: 'SDP codec matching, 12-byte RTP headers, jitter buffer vs latency trade-offs, MOS scores, and RFC 4733 DTMF.',
+      labChallenge: 'At 35 ms jitter and 45 ms WAN delay, tune the jitter buffer for < 2% late drops, <= 150 ms delay, and MOS >= 3.9.',
       checks: [
         {
           id: 'm2-predict',
@@ -218,7 +218,7 @@ window.TELEPHONY_CURRICULUM = {
           correct: 'b',
           probes: [
             'Ask what each field measures: Sequence counts transmitted packets so the receiver detects wire loss; Timestamp marks wall-clock audio sampling instants at 8,000 ticks/sec.',
-            'If zero packets were sent during the 1-second pause, should Sequence skip numbers (making the receiver think 50 packets were lost!), or increment by 1 while Timestamp advances by 8,000 samples?'
+            'If zero packets were sent during the 1-second pause, should Sequence skip numbers (making the receiver think 50 packets were lost), or increment by 1 while Timestamp advances by 8,000 samples?'
           ],
           reveal: 'Sequence increments by +1 per sent packet (so DTX silence is not miscounted as packet loss). Timestamp advances by real elapsed sample clock (+8,000 for 1 s at 8 kHz), and Marker (M=1) signals a new talk-spurt so the jitter buffer can re-sync.'
         },
@@ -256,15 +256,15 @@ window.TELEPHONY_CURRICULUM = {
     {
       id: 'm3-nat-traversal',
       num: '03',
-      act: 'Act II · The Real-World Wall',
-      shortTitle: 'NAT & One-Way Audio',
-      title: 'The NAT Wall: One-Way Audio, SIP ALG & ICE/STUN/TURN',
+      act: 'Act 2 · The NAT wall',
+      shortTitle: 'NAT and one-way audio',
+      title: 'NAT traversal, one-way audio, and ICE',
       href: 'modules/03-nat-traversal.html',
       pythonLab: 'labs/04-nat-symmetric-rtp',
       labCmd: 'make lab-04',
       rfcs: ['RFC 3581', 'RFC 5389', 'RFC 5766', 'RFC 8445'],
-      summary: 'Why NAT breaks SIP signaling and RTP media independently, why SIP ALG is toxic, Symmetric RTP latching, and ICE/STUN/TURN.',
-      labChallenge: 'In the NAT One-Way Audio Debugger, reproduce One-Way Audio (Cone NAT -> Public PBX without Symmetric RTP) AND Symmetric-to-Symmetric No Audio, then repair both cleanly without enabling SIP ALG.',
+      summary: 'Why NAT breaks SIP and RTP separately, why SIP ALG breaks calls, Symmetric RTP latching, and STUN/TURN/ICE.',
+      labChallenge: 'Reproduce one-way audio and Symmetric-to-Symmetric silence, then fix both without SIP ALG.',
       checks: [
         {
           id: 'm3-predict',
@@ -280,10 +280,10 @@ window.TELEPHONY_CURRICULUM = {
           ],
           correct: 'b',
           probes: [
-            'Careful — trace BOTH directions separately! First: where does Alice send her RTP packets (look at the PBX\'s public IP in 200 OK SDP)? Does that reach the PBX?',
+            'Trace both directions separately. First: where does Alice send her RTP packets (check the PBX public IP in 200 OK SDP)? Does that reach the PBX?',
             'Second: where does the PBX send its return RTP packets when it trusts Alice\'s SDP `c=IN IP4 192.168.1.50`? Can a cloud server route to `192.168.1.50`?'
           ],
-          reveal: 'Alice sends RTP outbound to the PBX\'s public IP (`203.0.113.10`), so the PBX hears Alice! The PBX blindly sends return RTP to `192.168.1.50` from Alice\'s SDP, which drops unrouted — leaving Alice with silence until Symmetric RTP or RTPEngine latches onto Alice\'s real NAT source IP:port.'
+          reveal: 'Alice sends RTP outbound to the PBX public IP (`203.0.113.10`), so the PBX hears Alice. The PBX sends return RTP to `192.168.1.50` from Alice\'s SDP, which drops unrouted — leaving Alice with silence until Symmetric RTP or RTPEngine latches onto her real NAT source IP:port.'
         },
         {
           id: 'm3-recall',
@@ -338,15 +338,15 @@ window.TELEPHONY_CURRICULUM = {
     {
       id: 'm4-proxy-vs-b2bua',
       num: '04',
-      act: 'Act III · Building a SIP PBX',
-      shortTitle: 'Proxy vs B2BUA Core',
-      title: 'Proxy vs B2BUA: Architecting the Core of a SIP PBX',
+      act: 'Act 3 · Building a SIP PBX',
+      shortTitle: 'Proxy vs B2BUA',
+      title: 'Proxy vs B2BUA: core PBX architecture',
       href: 'modules/04-proxy-vs-b2bua.html',
       pythonLab: 'labs/05-mini-b2bua-pbx',
       labCmd: 'make lab-05',
       rfcs: ['RFC 3261 §16', 'RFC 7092', 'RFC 4028'],
-      summary: 'Why a feature PBX must be a B2BUA splitting Leg A and Leg B, plus Registrar/Location Table, RTP Media Bridge, Dialplan, Forking, and CDRs.',
-      labChallenge: 'In the Proxy vs B2BUA & Dialplan Sandbox, switch the call to B2BUA mode, dial ring group `2000` (parallel forking), then test an unanswered vs answered call and inspect the Leg A/B Call-IDs and CDR billsec.',
+      summary: 'Why a PBX uses a B2BUA with separate Leg A and Leg B dialogs, plus registrar, RTP bridge, dialplan, forking, and CDRs.',
+      labChallenge: 'In B2BUA mode, dial ring group 2000 and compare an answered CDR against an unanswered or cancelled one.',
       checks: [
         {
           id: 'm4-predict',
@@ -420,15 +420,15 @@ window.TELEPHONY_CURRICULUM = {
     {
       id: 'm5-pbx-call-control',
       num: '05',
-      act: 'Act III · Building a SIP PBX',
-      shortTitle: 'PBX Call Control',
-      title: 'Early Media, Hold, Transfers, IVR & Mix-Minus Conferencing',
+      act: 'Act 3 · Building a SIP PBX',
+      shortTitle: 'PBX call control',
+      title: 'Early media, hold, transfers, and conferencing',
       href: 'modules/05-pbx-call-control.html',
       pythonLab: 'labs/05-mini-b2bua-pbx',
       labCmd: 'make lab-05',
       rfcs: ['RFC 3262', 'RFC 3960', 'RFC 3515', 'RFC 3891', 'RFC 6337'],
-      summary: '183 Session Progress + PRACK, Hold re-INVITE + Music on Hold, Blind & Attended REFER transfers, IVR/ACD queues, and mix-minus audio mixing.',
-      labChallenge: 'In the B2BUA Call-Control State Machine Player, step completely through Attended Transfer (Bridge Swap) and 3-Party Mix-Minus Conference, verifying how Leg B1 connects to Leg B2 and how each participant receives sum-minus-self.',
+      summary: '183 Early Media + PRACK, Hold and Music on Hold, Blind and Attended REFER transfers, IVR queues, and mix-minus audio.',
+      labChallenge: 'Step through both Attended Transfer (bridge swap) and 3-Party Mix-Minus Conference to completion.',
       checks: [
         {
           id: 'm5-predict',
@@ -482,7 +482,7 @@ window.TELEPHONY_CURRICULUM = {
           ],
           correct: 'b',
           probes: [
-            'Trace Alice\'s voice: she speaks -> network + jitter buffer (~120 ms) -> your mixer adds A + B + C -> network back (~120 ms) -> Alice\'s earpiece plays `A` back to Alice 240 ms after she spoke!',
+            'Trace Alice\'s voice: she speaks -> network + jitter buffer (~120 ms) -> your mixer adds A + B + C -> network back (~120 ms) -> Alice hears her own voice `A` back 240 ms late.',
             'What happens to human speech and conference speakerphones when your own voice comes back delayed by 200 ms?'
           ],
           reveal: 'Broadcasting a single sum `A + B + C` echoes every participant\'s own voice back after round-trip delay, causing speech disruption and acoustic howl. Conference MCUs use mix-minus: compute total sum `S`, then output `S - X_i` to each participant `i`.'
@@ -502,15 +502,15 @@ window.TELEPHONY_CURRICULUM = {
     {
       id: 'm6-pstn-trunks-webrtc',
       num: '06',
-      act: 'Act IV · Interconnect, Security & Scale',
-      shortTitle: 'PSTN Trunks & WebRTC',
-      title: 'SIP Trunks, E.164, STIR/SHAKEN, WebRTC & Voice AI Bridges',
+      act: 'Act 4 · Trunks, WebRTC, and scale',
+      shortTitle: 'SIP trunks and WebRTC',
+      title: 'SIP trunks, STIR/SHAKEN, WebRTC, and voice AI',
       href: 'modules/06-pstn-trunks-webrtc.html',
       pythonLab: 'labs/06-edge-security-scale',
       labCmd: 'make lab-06',
       rfcs: ['ITU-T E.164', 'RFC 7118', 'RFC 5764', 'RFC 8224 / 8225'],
-      summary: 'Connecting internal PBXs to global PSTN via SIP Trunks, DIDs, STIR/SHAKEN anti-spoofing, WebRTC WSS + DTLS-SRTP translation, and Voice AI SIP gateways.',
-      labChallenge: 'In the Edge Protocol Translator, configure a Browser WebRTC Agent calling a PSTN Mobile (+62...) and verify all 4 boundary translations (WSS->TLS, DTLS-SRTP->RTP/SRTP, Opus->G.711, Ext->E.164 + STIR Attestation A).',
+      summary: 'Connecting PBXs to PSTN trunks, E.164 DIDs, STIR/SHAKEN attestation, WebRTC WSS + DTLS-SRTP bridging, and voice AI gateways.',
+      labChallenge: 'Route a WebRTC Browser Agent to a PSTN Mobile (+62...) with verified STIR Attestation A.',
       checks: [
         {
           id: 'm6-predict',
@@ -584,15 +584,15 @@ window.TELEPHONY_CURRICULUM = {
     {
       id: 'm7-security-scale',
       num: '07',
-      act: 'Act IV · Interconnect, Security & Scale',
-      shortTitle: 'Security, SBC & Scale',
-      title: 'Hardening & Scaling a Production SIP PBX (Kamailio + RTPEngine + B2BUA)',
+      act: 'Act 4 · Trunks, WebRTC, and scale',
+      shortTitle: 'Security and scale',
+      title: 'Hardening and scaling a SIP PBX',
       href: 'modules/07-security-and-scale.html',
       pythonLab: 'labs/06-edge-security-scale',
       labCmd: 'make lab-06',
       rfcs: ['RFC 3263', 'Kamailio / RTPEngine / HEP3'],
-      summary: 'Stopping SIPVicious toll fraud, SBC defense-in-depth, separating Kamailio + kernel RTPEngine + FreeSWITCH/Asterisk pools, HA failover, and HOMER/HEP observability.',
-      labChallenge: 'In the Production PBX Capacity & Failure Simulator, trigger a SIPVicious flood AND a B2BUA Node crash at 2,000 concurrent calls — then enable Edge SBC + Rate Limiting + Kernel RTPEngine + Passthrough to bring fraud risk to Low and CPU under 75%.',
+      summary: 'Stopping SIPVicious toll fraud, SBC edge filtering, Kamailio + kernel RTPEngine + FreeSWITCH/Asterisk pools, failover, and HEP traces.',
+      labChallenge: 'Enable SIPVicious flood and B2BUA Node #2 failure at 2,000+ calls, then keep fraud risk Low, healthy drops at 0, and CPU under 75%.',
       checks: [
         {
           id: 'm7-predict',
@@ -611,7 +611,7 @@ window.TELEPHONY_CURRICULUM = {
             'Check the plane split: does Kamailio EVER forward RTP audio packets during an active conversation?',
             'If RTPEngine keeps forwarding RTP uninterrupted, what happens to a `BYE` sent during a 3-second proxy hiccup under RFC 3261 UDP retransmission (Timer E: 0.5s, 1s, 2s...)?'
           ],
-          reveal: 'Separating signaling (Kamailio) from media (RTPEngine/B2BUA) means brief signaling proxy restarts do NOT cut live voice audio! New calls fail over via DNS SRV/VRRP, and mid-call BYEs retransmit cleanly under RFC 3261 timers until the proxy recovers.'
+          reveal: 'Separating signaling (Kamailio) from media (RTPEngine/B2BUA) keeps active voice audio flowing through brief proxy restarts. New calls fail over via DNS SRV/VRRP, and mid-call BYEs retransmit under RFC 3261 timers until the proxy returns.'
         },
         {
           id: 'm7-recall',
@@ -646,7 +646,7 @@ window.TELEPHONY_CURRICULUM = {
           ],
           correct: 'b',
           probes: [
-            'What does passthrough media relay actually do to an RTP packet? (Rewrite IP/UDP/SRTP headers and forward in kernel space without decoding audio!)',
+            'What does passthrough media relay actually do to an RTP packet? It rewrites IP/UDP/SRTP headers and forwards in kernel space without decoding audio.',
             'When Caller speaks Opus (48 kHz compressed) and Callee only speaks G.711 (8 kHz PCM), can the kernel forward raw bytes untouched?'
           ],
           reveal: 'In passthrough mode, `xt_RTPENGINE` rewrites IP/UDP headers (and SRTP) directly in Linux kernel space with zero user-space copies. Transcoding forces every 20 ms audio frame into user-space DSP decode -> resample -> encode, raising CPU cost by ~10-20x.'

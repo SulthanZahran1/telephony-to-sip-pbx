@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Module 07 — Hardening &amp; Scaling a Production SIP PBX · Telephony to SIP PBX</title>
-  <meta name="description" content="Defend against SIPVicious toll fraud, separate Kamailio edge SBC + Linux kernel RTPEngine + FreeSWITCH/Asterisk B2BUA pools, handle graceful failover, and trace calls via HOMER HEP3." />
+  <title>Module 07 — Hardening and scaling a SIP PBX · Telephony to SIP PBX</title>
+  <meta name="description" content="Defend against SIPVicious toll fraud, separate Kamailio edge SBC, Linux kernel RTPEngine, and FreeSWITCH/Asterisk B2BUA pools, handle graceful failover, and trace calls via HOMER HEP3." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../css/ve-paper.css" />
 </head>
 <body>
@@ -16,17 +16,17 @@
       <a class="brand" href="../index.html">
         <span class="brand-mark" aria-hidden="true">SIP</span>
         <span>Telephony to SIP PBX</span>
-        <span class="brand-sep">/</span>
-        <span class="brand-sub">Module 07</span>
       </a>
       <nav class="header-nav" aria-label="Primary navigation">
         <a class="nav-link" href="../index.html">Overview</a>
-        <a class="nav-link" href="../tutor.html">Socratic Workbench</a>
+        <a class="nav-link" href="../tutor.html">Tutor</a>
+        <a class="nav-link" href="#lab-07">Live lab</a>
+        <a class="nav-link" href="#socratic-check">Checks</a>
         <a class="skill-pill" href="../tutor.html">
           <span class="skill-pill-dot" aria-hidden="true"></span>
-          <span data-skill-pill>Mastery 0% (0/8)</span>
+          <span data-skill-pill>0% · 0/8</span>
         </a>
-        <button class="btn-ghost" type="button" data-theme-toggle aria-pressed="false">Dark Ink</button>
+        <button class="btn-ghost" type="button" data-theme-toggle aria-pressed="false">Dark</button>
       </nav>
     </div>
   </header>
@@ -34,106 +34,101 @@
   <nav class="ve-toc" aria-label="Module 07 sections">
     <div class="ve-toc-inner">
       <div class="ve-toc-links">
-        <a href="#the-wall">The Wall</a>
-        <a href="#canonical-blueprint">Scalable Blueprint</a>
-        <a href="#failure-modes">Four Failure Modes</a>
-        <a href="#hardening-observability">Hardening &amp; HEP3</a>
-        <a href="#lab-07">Capacity &amp; Failover Lab</a>
-        <a href="#socratic-check">Socratic Check</a>
+        <a href="#the-wall">Overview</a>
+        <a href="#canonical-blueprint">Production topology</a>
+        <a href="#failure-modes">Failure modes</a>
+        <a href="#hardening-observability">Hardening and HEP3</a>
+        <a href="#lab-07">Live lab</a>
+        <a href="#socratic-check">Checks</a>
       </div>
       <span class="pos">1 / 6</span>
     </div>
   </nav>
 
   <main class="page-shell">
-    <!-- FIRST VIEWPORT = THE ANSWER -->
     <header id="the-wall">
-      <div class="eyebrow">Act IV · Module 07 · Security, SBC &amp; Scale</div>
-      <h1>Never put your <span class="num">B2BUA</span> on the sidewalk — put <span class="num">Kamailio + Kernel RTPEngine</span> at the door.</h1>
+      <div class="eyebrow">Act IV · Module 07 · Security, SBC, and scale</div>
+      <h1>Put an edge proxy and <span class="num">kernel media relay</span> in front of your PBX</h1>
       <p class="lead">
-        A single-box PBX serves twenty users smoothly. Put it on a public IP at 2,000 concurrent calls and three walls hit at once: automated <b>SIPVicious</b> bots attempt $10,000 international toll fraud, restarting a monolithic B2BUA drops hundreds of active conversations, and user-space <b>Opus&harr;G.711 transcoding</b> melts every CPU core.
+        One exposed B2BUA at 2,000 calls fails three ways: <strong>SIPVicious</strong> toll fraud, restarts that drop live calls, and user-space <strong>Opus&harr;G.711 transcoding</strong> CPU saturation.
       </p>
       <div class="meta-line">
         <span>RFC 3263 (DNS NAPTR / SRV)</span>
-        <span>Kamailio dispatcher &amp; pike</span>
-        <span>xt_RTPENGINE Kernel Module</span>
-        <span>HOMER / HEP3 Capture</span>
-        <span>Python Lab: <code>make lab-06</code></span>
+        <span>Kamailio dispatcher and pike</span>
+        <span>xt_RTPENGINE kernel module</span>
+        <span>HOMER / HEP3 capture</span>
+        <span>Python lab: <code>make lab-06</code></span>
       </div>
     </header>
 
-    <!-- SECTION 1: CANONICAL SCALABLE TELEPHONY BLUEPRINT -->
     <section id="canonical-blueprint" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">Production Topology</span>
-        <h2>Separate edge signaling, kernel media forwarding, and stateful call apps</h2>
+        <span class="sec-label">Production topology</span>
+        <h2>Split edge signaling, kernel media forwarding, and stateful call apps</h2>
       </div>
 
       <div class="reading-grid">
         <div class="prose">
           <p>
-            A bank does not seat its loan officers on the public street. Production VoIP architectures split responsibilities into three specialized tiers:
+            Production VoIP stacks split work into three tiers:
           </p>
           <ul>
-            <li><strong>Signaling Edge (<span class="term" data-ref="kamailio">Kamailio</span> / OpenSIPS SBC):</strong> Lightweight C event-loop proxy handling 100k+ requests/sec, TLS/WSS termination, topology hiding, <span class="term" data-ref="sbc-sec">pike flood rate limiting</span>, and <code>dispatcher</code> health-checked load balancing. Touches zero audio.</li>
-            <li><strong>Media Plane (<span class="term" data-ref="rtpengine">Kernel RTPEngine</span>):</strong> Relays tens of thousands of passthrough RTP/SRTP streams directly inside the Linux kernel (<code>xt_RTPENGINE</code>) with zero user-space copies — dropping to user-space DSP only when <span class="term" data-ref="transcode">transcoding</span> codecs.</li>
-            <li><strong>Application Tier (<span class="term" data-ref="b2bua-pool">FreeSWITCH / Asterisk B2BUA Pool</span>):</strong> Private-subnet call engines executing dialplans, IVRs, Hold/MoH, transfers, and conferences, backed by shared <strong>Redis</strong> (Location/Dialog state), <strong>PostgreSQL</strong> (Config/CDRs), and <strong>HOMER/HEP3</strong> observability.</li>
+            <li><strong>Signaling edge (<span class="term" data-ref="kamailio">Kamailio</span> / OpenSIPS):</strong> C event-loop SBC handling 100k+ req/s, TLS/WSS, topology hiding, <span class="term" data-ref="sbc-sec">pike rate limits</span>, and <code>dispatcher</code> failover. Zero audio.</li>
+            <li><strong>Media plane (<span class="term" data-ref="rtpengine">Kernel RTPEngine</span>):</strong> Relays passthrough RTP/SRTP in Linux kernel space (<code>xt_RTPENGINE</code>), using user-space DSP only for <span class="term" data-ref="transcode">transcoding</span>.</li>
+            <li><strong>Application tier (<span class="term" data-ref="b2bua-pool">FreeSWITCH / Asterisk pool</span>):</strong> Private B2BUAs for dialplans, IVR, hold, and transfers, backed by <strong>Redis</strong>, <strong>PostgreSQL</strong>, and <strong>HOMER/HEP3</strong>.</li>
           </ul>
         </div>
         <aside class="margin-note">
-          <span class="mn-title">DNS SRV &amp; VRRP High Availability</span>
-          Under RFC&nbsp;3263, SIP clients resolve <code>NAPTR</code> and <code>SRV</code> records with explicit priority and weight across multi-region Kamailio edges, paired with Keepalived/VRRP virtual IPs or BGP Anycast for sub-second failover.
+          <span class="mn-title">DNS SRV and VRRP failover</span>
+          RFC&nbsp;3263 <code>NAPTR</code>/<code>SRV</code> records balance across regions, paired with VRRP VIPs or BGP Anycast for sub-second failover.
         </aside>
       </div>
 
       <figure class="ve-figure">
         <div class="ve-frame">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">Canonical Scalable SIP PBX Blueprint (Edge SBC + Kernel Media + B2BUA Pool)</span>
-            <span class="ve-frame-meta">Dashed = SIP signaling · Solid = RTP media · Mirrored to HOMER/HEP3</span>
+            <span class="ve-frame-title">Production SIP PBX topology: edge SBC, kernel media, and B2BUA pool</span>
+            <span class="ve-frame-meta">Dashed = SIP signaling · solid = RTP media · mirrored to HOMER/HEP3</span>
           </div>
           <div class="ve-stage">
-            <svg viewBox="0 0 960 356" role="img" aria-label="Canonical scalable SIP PBX architecture connecting Endpoints and Trunks through Kamailio Edge SBC and Kernel RTPEngine into a multi-node FreeSWITCH or Asterisk B2BUA pool backed by Redis, Postgres, and HOMER HEP3">
+            <svg viewBox="0 0 960 356" role="img" aria-label="Production SIP PBX architecture connecting endpoints and trunks through Kamailio edge SBC and Kernel RTPEngine into a multi-node FreeSWITCH or Asterisk B2BUA pool backed by Redis, Postgres, and HOMER HEP3">
               <defs>
                 <marker id="m7-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                   <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
                 </marker>
               </defs>
 
-              <!-- Trust zones -->
               <rect class="ve-bnd" x="14" y="14" width="184" height="328" rx="6" />
-              <text class="ve-bnd-t" x="26" y="34">Public Internet</text>
+              <text class="ve-bnd-t" x="26" y="34">Public internet</text>
 
               <rect class="ve-bnd" x="218" y="14" width="234" height="328" rx="6" />
-              <text class="ve-bnd-t" x="232" y="34">DMZ / Edge SBC Tier</text>
+              <text class="ve-bnd-t" x="232" y="34">DMZ / edge SBC tier</text>
 
               <rect class="ve-bnd" x="472" y="14" width="244" height="328" rx="6" />
-              <text class="ve-bnd-t" x="486" y="34">Private B2BUA Pool</text>
+              <text class="ve-bnd-t" x="486" y="34">Private B2BUA pool</text>
 
               <rect class="ve-bnd" x="736" y="14" width="210" height="328" rx="6" />
-              <text class="ve-bnd-t" x="748" y="34">Shared State &amp; Trace</text>
+              <text class="ve-bnd-t" x="748" y="34">Shared state and trace</text>
 
-              <!-- Public Endpoints -->
               <g class="ve-n">
                 <rect class="box" x="28" y="64" width="156" height="68" rx="6" />
-                <text x="106" y="92" text-anchor="middle" font-size="13" font-weight="600">Phones &amp; WebRTC</text>
+                <text x="106" y="92" text-anchor="middle" font-size="13" font-weight="500">Phones and WebRTC</text>
                 <text x="106" y="111" text-anchor="middle" font-size="10.5" class="mono dim">TLS 5061 · WSS 443</text>
               </g>
               <g class="ve-n">
                 <rect class="box" x="28" y="156" width="156" height="68" rx="6" />
-                <text x="106" y="184" text-anchor="middle" font-size="13" font-weight="600">ITSP SIP Trunks</text>
+                <text x="106" y="184" text-anchor="middle" font-size="13" font-weight="500">ITSP SIP trunks</text>
                 <text x="106" y="203" text-anchor="middle" font-size="10.5" class="mono dim">IP ACL · DNS SRV</text>
               </g>
               <g class="ve-n is-risk" data-ref="toll-fraud sbc-sec">
                 <rect class="box" x="28" y="252" width="156" height="66" rx="6" />
-                <text x="106" y="279" text-anchor="middle" font-size="12.5" font-weight="600">SIPVicious Bots</text>
-                <text x="106" y="298" text-anchor="middle" font-size="10" class="mono" fill="var(--risk)">Dropped by pike!</text>
+                <text x="106" y="279" text-anchor="middle" font-size="12.5" font-weight="500">SIPVicious bots</text>
+                <text x="106" y="298" text-anchor="middle" font-size="10" class="mono" fill="var(--risk)">Blocked by pike</text>
               </g>
 
-              <!-- Edge SBC Tier -->
               <g class="ve-n is-key" data-ref="kamailio sbc-sec">
                 <rect class="box" x="240" y="60" width="190" height="108" rx="6" />
-                <text x="335" y="88" text-anchor="middle" font-size="14" font-weight="600">Kamailio Edge SBC</text>
+                <text x="335" y="88" text-anchor="middle" font-size="13.5" font-weight="500">Kamailio edge SBC</text>
                 <text x="335" y="108" text-anchor="middle" font-size="10.5" class="mono">100k+ CPS · TLS/WSS</text>
                 <text x="335" y="126" text-anchor="middle" font-size="10.5" class="mono dim">pike · topos · dispatcher</text>
                 <text x="335" y="144" text-anchor="middle" font-size="10" class="mono dim">Touches 0 RTP packets</text>
@@ -141,53 +136,50 @@
 
               <g class="ve-n is-ok" data-ref="rtpengine transcode">
                 <rect class="box" x="240" y="206" width="190" height="108" rx="6" />
-                <text x="335" y="234" text-anchor="middle" font-size="14" font-weight="600">Kernel RTPEngine</text>
+                <text x="335" y="234" text-anchor="middle" font-size="13.5" font-weight="500">Kernel RTPEngine</text>
                 <text x="335" y="254" text-anchor="middle" font-size="10.5" class="mono">xt_RTPENGINE (0-copy)</text>
                 <text x="335" y="272" text-anchor="middle" font-size="10.5" class="mono dim">DTLS-SRTP · ICE · Sym RTP</text>
                 <text x="335" y="290" text-anchor="middle" font-size="10" class="mono dim">User-space only on transcode</text>
               </g>
 
-              <!-- B2BUA Pool -->
               <g class="ve-n is-key" data-ref="b2bua-pool">
                 <rect class="box" x="496" y="56" width="196" height="72" rx="6" />
-                <text x="594" y="84" text-anchor="middle" font-size="13" font-weight="600">B2BUA Node #1</text>
+                <text x="594" y="84" text-anchor="middle" font-size="13" font-weight="500">B2BUA Node #1</text>
                 <text x="594" y="103" text-anchor="middle" font-size="10.5" class="mono dim">FreeSWITCH / Asterisk</text>
-                <text x="594" y="119" text-anchor="middle" font-size="10" class="mono" fill="var(--ok)">ACTIVE (dispatcher)</text>
+                <text x="594" y="119" text-anchor="middle" font-size="10" class="mono" fill="var(--ok)">Active (dispatcher)</text>
               </g>
               <g class="ve-n is-key" data-ref="b2bua-pool">
                 <rect class="box" x="496" y="144" width="196" height="72" rx="6" />
-                <text x="594" y="172" text-anchor="middle" font-size="13" font-weight="600">B2BUA Node #2</text>
+                <text x="594" y="172" text-anchor="middle" font-size="13" font-weight="500">B2BUA Node #2</text>
                 <text x="594" y="191" text-anchor="middle" font-size="10.5" class="mono dim">Dialplan · IVR · REFER</text>
-                <text x="594" y="207" text-anchor="middle" font-size="10" class="mono" fill="var(--ok)">ACTIVE / DRAINABLE</text>
+                <text x="594" y="207" text-anchor="middle" font-size="10" class="mono" fill="var(--ok)">Active / drainable</text>
               </g>
               <g class="ve-n is-key" data-ref="b2bua-pool">
                 <rect class="box" x="496" y="232" width="196" height="72" rx="6" />
-                <text x="594" y="260" text-anchor="middle" font-size="13" font-weight="600">B2BUA Node #3</text>
+                <text x="594" y="260" text-anchor="middle" font-size="13" font-weight="500">B2BUA Node #3</text>
                 <text x="594" y="279" text-anchor="middle" font-size="10.5" class="mono dim">Conferences · Queues</text>
-                <text x="594" y="295" text-anchor="middle" font-size="10" class="mono" fill="var(--ok)">ACTIVE (dispatcher)</text>
+                <text x="594" y="295" text-anchor="middle" font-size="10" class="mono" fill="var(--ok)">Active (dispatcher)</text>
               </g>
 
-              <!-- Shared State & Observability -->
               <g class="ve-n">
                 <rect class="box" x="756" y="56" width="170" height="72" rx="6" />
-                <text x="841" y="84" text-anchor="middle" font-size="13" font-weight="600">Redis Cluster</text>
+                <text x="841" y="84" text-anchor="middle" font-size="13" font-weight="500">Redis cluster</text>
                 <text x="841" y="103" text-anchor="middle" font-size="10.5" class="mono dim">Location TTL · Pike bans</text>
                 <text x="841" y="119" text-anchor="middle" font-size="10" class="mono dim">Active dialog keys</text>
               </g>
               <g class="ve-n">
                 <rect class="box" x="756" y="144" width="170" height="72" rx="6" />
-                <text x="841" y="172" text-anchor="middle" font-size="13" font-weight="600">PostgreSQL</text>
+                <text x="841" y="172" text-anchor="middle" font-size="13" font-weight="500">PostgreSQL</text>
                 <text x="841" y="191" text-anchor="middle" font-size="10.5" class="mono dim">Dialplan · Geo-ACL</text>
                 <text x="841" y="207" text-anchor="middle" font-size="10" class="mono dim">Immutable CDRs</text>
               </g>
               <g class="ve-n is-ok">
                 <rect class="box" x="756" y="232" width="170" height="72" rx="6" />
-                <text x="841" y="260" text-anchor="middle" font-size="13" font-weight="600">HOMER / HEP3</text>
+                <text x="841" y="260" text-anchor="middle" font-size="13" font-weight="500">HOMER / HEP3</text>
                 <text x="841" y="279" text-anchor="middle" font-size="10.5" class="mono dim">SIP + RTCP MOS capture</text>
                 <text x="841" y="295" text-anchor="middle" font-size="10" class="mono">X-CID Leg A&harr;B link</text>
               </g>
 
-              <!-- Animated Flows -->
               <path class="ve-e is-sig is-info" data-ref="kamailio" data-flow="ve-dot-sig" data-every="1100"
                     d="M 184 96 L 236 96" style="color:var(--info)" marker-end="url(#m7-ah)" />
               <path class="ve-e is-sig is-hot" data-ref="kamailio b2bua-pool" data-flow="ve-dot-hot" data-every="1200"
@@ -198,12 +190,10 @@
                     d="M 184 196 L 210 196 L 210 260 L 236 260" style="color:var(--ok)" marker-end="url(#m7-ah)" />
               <path class="ve-e is-sig" data-ref="kamailio rtpengine" d="M 335 168 L 335 202" style="color:var(--border-bright)" marker-end="url(#m7-ah)" />
 
-              <!-- Blocked attack arrow -->
               <path class="ve-e is-sig is-risk" data-ref="toll-fraud sbc-sec" d="M 184 284 L 222 284" style="color:var(--risk)" />
               <line x1="216" y1="274" x2="230" y2="294" stroke="var(--risk)" stroke-width="2.2" data-ref="toll-fraud sbc-sec" />
               <line x1="230" y1="274" x2="216" y2="294" stroke="var(--risk)" stroke-width="2.2" data-ref="toll-fraud sbc-sec" />
 
-              <!-- State links -->
               <path class="ve-e is-sig" d="M 692 92 L 752 92" style="color:var(--border-bright)" marker-end="url(#m7-ah)" />
               <path class="ve-e is-sig" d="M 692 180 L 752 180" style="color:var(--border-bright)" marker-end="url(#m7-ah)" />
               <path class="ve-e is-sig is-ok" d="M 692 268 L 752 268" style="color:var(--ok)" marker-end="url(#m7-ah)" />
@@ -215,57 +205,56 @@
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            <span class="term" data-ref="kamailio">Kamailio</span> shields the edge and dispatches signaling to the <span class="term" data-ref="b2bua-pool">B2BUA Pool</span>, while <span class="term" data-ref="rtpengine">Kernel RTPEngine</span> forwards RTP streams in zero-copy kernel space and mirrors telemetry to HOMER/HEP3.
+            <span class="term" data-ref="kamailio">Kamailio</span> shields the edge and dispatches signaling to the <span class="term" data-ref="b2bua-pool">B2BUA pool</span>, while <span class="term" data-ref="rtpengine">Kernel RTPEngine</span> forwards RTP in kernel space and mirrors telemetry to HOMER/HEP3
           </span>
         </figcaption>
       </figure>
     </section>
 
-    <!-- SECTION 2: SMALL MULTIPLES OF 4 FAILURE MODES -->
     <section id="failure-modes" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">Operational Walls</span>
-        <h2>Four failure modes every carrier-grade PBX must survive</h2>
+        <span class="sec-label">Failure modes</span>
+        <h2>Four failure modes a production PBX must survive</h2>
       </div>
 
       <div class="cases">
         <article class="case-card" data-ref="toll-fraud sbc-sec">
-          <div><span class="chip" data-st="risk">Attack · Toll Fraud</span></div>
-          <h4>1. SIPVicious Port-5060 Flood</h4>
+          <div><span class="chip" data-st="risk">Attack · toll fraud</span></div>
+          <h4>1. SIPVicious port-5060 flood</h4>
           <svg viewBox="0 0 240 100" role="img" aria-label="Small schematic of SIPVicious bots blocked by Kamailio pike module before reaching B2BUA">
             <rect x="6" y="28" width="66" height="44" rx="4" fill="var(--risk-dim)" stroke="var(--risk)" />
             <text x="39" y="54" text-anchor="middle" font-size="10.5" class="mono">Bots 1.8k/s</text>
             <rect x="92" y="22" width="64" height="56" rx="4" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6" />
-            <text x="124" y="47" text-anchor="middle" font-size="10.5" font-weight="600">Pike SBC</text>
-            <text x="124" y="63" text-anchor="middle" font-size="9.5" class="mono" fill="var(--ok)">IP BANNED</text>
+            <text x="124" y="47" text-anchor="middle" font-size="10.5" font-weight="500">Pike SBC</text>
+            <text x="124" y="63" text-anchor="middle" font-size="9.5" class="mono" fill="var(--ok)">IP banned</text>
             <rect x="174" y="28" width="60" height="44" rx="4" fill="var(--ok-dim)" stroke="var(--ok)" />
             <text x="204" y="54" text-anchor="middle" font-size="10.5" class="mono">B2BUA 0%</text>
             <line x1="72" y1="50" x2="90" y2="50" stroke="var(--risk)" stroke-width="1.8" />
           </svg>
           <p style="margin:0;font-size:var(--t-small);color:var(--text-dim);">
-            Weak password <code>1001:1001</code> triggers 80 simultaneous international calls at $5/min. Stop it with layered <code>pike</code>, strong secrets, geo-allowlists, channel caps, and carrier spend limits.
+            Weak <code>1001:1001</code> secrets trigger 80 international calls at $5/min. Block with <code>pike</code>, strong passwords, geo-allowlists, channel caps, and carrier spend limits.
           </p>
         </article>
 
         <article class="case-card" data-ref="kamailio rtpengine">
-          <div><span class="chip" data-st="ok">Resilience · Plane Split</span></div>
-          <h4>2. Kamailio 3-Second Restart</h4>
-          <svg viewBox="0 0 240 100" role="img" aria-label="Small schematic showing Kamailio restarting for 3 seconds while RTPEngine keeps 1200 live RTP audio streams running uninterrupted">
+          <div><span class="chip" data-st="ok">Resilience · plane split</span></div>
+          <h4>2. Kamailio 3-second restart</h4>
+          <svg viewBox="0 0 240 100" role="img" aria-label="Small schematic showing Kamailio restarting for 3 seconds while RTPEngine keeps 1200 live RTP audio streams running">
             <rect x="12" y="10" width="216" height="32" rx="4" fill="var(--warn-dim)" stroke="var(--warn)" stroke-dasharray="4 3" />
             <text x="120" y="30" text-anchor="middle" font-size="10.5" class="mono">Kamailio restarting (3 s) · BYE retries</text>
             <rect x="12" y="54" width="216" height="36" rx="4" fill="var(--ok-dim)" stroke="var(--ok)" />
-            <text x="120" y="76" text-anchor="middle" font-size="10.5" class="mono" fill="var(--ok)">RTPEngine: 1,200 calls audio 100% UP</text>
+            <text x="120" y="76" text-anchor="middle" font-size="10.5" class="mono" fill="var(--ok)">RTPEngine: 1,200 calls stay up</text>
           </svg>
           <p style="margin:0;font-size:var(--t-small);color:var(--text-dim);">
-            Active audio never touches Kamailio. Live conversations survive proxy restarts seamlessly while RFC&nbsp;3261 Timer&nbsp;E retransmits mid-call <code>BYE</code> requests until recovery.
+            Active audio bypasses Kamailio. Live calls stay up during restarts while RFC&nbsp;3261 Timer&nbsp;E retries <code>BYE</code>.
           </p>
         </article>
 
         <article class="case-card" data-ref="rtpengine transcode">
           <div><span class="chip" data-st="warn">Bottleneck · 15x CPU</span></div>
-          <h4>3. Transcoding CPU Wall</h4>
+          <h4>3. Transcoding CPU wall</h4>
           <svg viewBox="0 0 240 100" role="img" aria-label="Bar chart contrasting 8 percent CPU for 2500 kernel passthrough calls versus 95 percent CPU for 500 user-space transcoded calls">
-            <text x="10" y="24" font-size="10" class="mono">Kernel Passthrough (2,500 calls): 8%</text>
+            <text x="10" y="24" font-size="10" class="mono">Kernel passthrough (2,500 calls): 8%</text>
             <rect x="10" y="30" width="220" height="14" rx="2" fill="var(--surface-2)" />
             <rect x="10" y="30" width="18" height="14" rx="2" fill="var(--ok)" />
             <text x="10" y="66" font-size="10" class="mono">Opus&harr;G.711 DSP (500 calls): 95%</text>
@@ -273,79 +262,77 @@
             <rect x="10" y="72" width="209" height="14" rx="2" fill="var(--risk)" />
           </svg>
           <p style="margin:0;font-size:var(--t-small);color:var(--text-dim);">
-            Kernel <code>xt_RTPENGINE</code> only rewrites headers &amp; SRTP. Transcoding pulls every 20&nbsp;ms packet into user space to decode, resample 48&nbsp;kHz&rarr;8&nbsp;kHz, and re-encode.
+            <code>xt_RTPENGINE</code> rewrites headers in kernel space. Transcoding enters user space every 20&nbsp;ms to decode, resample 48&rarr;8&nbsp;kHz, and re-encode.
           </p>
         </article>
 
         <article class="case-card" data-ref="b2bua-pool kamailio">
-          <div><span class="chip" data-st="info">Maintenance · 0 Drops</span></div>
-          <h4>4. B2BUA Graceful Drain</h4>
-          <svg viewBox="0 0 240 100" role="img" aria-label="Small schematic of Kamailio dispatcher draining B2BUA Node 2 so new calls go to Node 1 and Node 3 while existing calls finish cleanly">
+          <div><span class="chip" data-st="info">Maintenance · 0 drops</span></div>
+          <h4>4. B2BUA graceful drain</h4>
+          <svg viewBox="0 0 240 100" role="img" aria-label="Small schematic of Kamailio dispatcher draining B2BUA Node 2 so new calls go to Node 1 and Node 3 while existing calls finish">
             <rect x="10" y="14" width="66" height="72" rx="4" fill="var(--surface)" stroke="var(--accent)" />
-            <text x="43" y="47" text-anchor="middle" font-size="10" font-weight="600">Dispatcher</text>
+            <text x="43" y="47" text-anchor="middle" font-size="10" font-weight="500">Dispatcher</text>
             <text x="43" y="62" text-anchor="middle" font-size="9" class="mono">Node #2=0</text>
             <rect x="106" y="12" width="122" height="22" rx="3" fill="var(--ok-dim)" stroke="var(--ok)" />
-            <text x="167" y="27" text-anchor="middle" font-size="9.5" class="mono">Node #1 (New calls)</text>
+            <text x="167" y="27" text-anchor="middle" font-size="9.5" class="mono">Node #1 (new calls)</text>
             <rect x="106" y="40" width="122" height="22" rx="3" fill="var(--warn-dim)" stroke="var(--warn)" stroke-dasharray="4 2" />
-            <text x="167" y="55" text-anchor="middle" font-size="9.5" class="mono">Node #2 (Draining&rarr;0)</text>
+            <text x="167" y="55" text-anchor="middle" font-size="9.5" class="mono">Node #2 (draining&rarr;0)</text>
             <rect x="106" y="68" width="122" height="22" rx="3" fill="var(--ok-dim)" stroke="var(--ok)" />
-            <text x="167" y="83" text-anchor="middle" font-size="9.5" class="mono">Node #3 (New calls)</text>
+            <text x="167" y="83" text-anchor="middle" font-size="9.5" class="mono">Node #3 (new calls)</text>
           </svg>
           <p style="margin:0;font-size:var(--t-small);color:var(--text-dim);">
-            Set Node&nbsp;#2 draining in Kamailio <code>dispatcher</code>: zero new <code>INVITE</code>s land on it while existing dialogs stay pinned via <code>Record-Route</code> until active channels reach zero.
+            Set Node&nbsp;#2 draining in <code>dispatcher</code>: new <code>INVITE</code>s skip it while active dialogs finish via <code>Record-Route</code>.
           </p>
         </article>
       </div>
     </section>
 
-    <!-- SECTION 3: HARDENING & HOMER/HEP3 CORRELATION -->
     <section id="hardening-observability" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">Defense &amp; Tracing</span>
-        <h2>Stop toll fraud in layers and correlate Leg A to Leg B via X-CID in HOMER</h2>
+        <span class="sec-label">Defense and tracing</span>
+        <h2>Stop toll fraud in layers and link Leg A to Leg B with X-CID</h2>
       </div>
 
       <div class="reading-grid">
         <div class="prose">
           <p>
-            No single firewall rule eliminates <span class="term" data-ref="toll-fraud">international toll fraud</span>. Even if one user's softphone credential leaks on a stolen laptop, <span class="term" data-ref="sbc-sec">defense-in-depth</span> caps the blast radius: mandate TLS (<code>5061</code>) + SRTP/DTLS-SRTP, ban predictable SIP passwords, enforce <code>pike</code> / <code>fail2ban</code> rate limits at the edge, apply country dialplan allowlists, restrict per-extension concurrent channels (e.g. max 2), and set hard spend ceilings at your carrier.
+            Stop <span class="term" data-ref="toll-fraud">toll fraud</span> with <span class="term" data-ref="sbc-sec">layered controls</span>: TLS (<code>5061</code>) + SRTP/DTLS-SRTP, strong secrets, <code>pike</code> / <code>fail2ban</code>, country allowlists, per-extension channel caps, and carrier spend limits.
           </p>
           <p>
-            When debugging calls across a Kamailio + FreeSWITCH stack, remember Leg&nbsp;A and Leg&nbsp;B have <strong>different <code>Call-ID</code> headers</strong>. Production deployments mirror every SIP packet and RTCP quality report over <strong>HEP3 (Homer Encapsulation Protocol)</strong> into <strong>HOMER</strong>, and configure the B2BUA to copy Leg&nbsp;A's <code>Call-ID</code> into an <code>X-CID</code> header on Leg&nbsp;B so engineers view the entire end-to-end call ladder in one unified timeline.
+            Since Leg&nbsp;A and Leg&nbsp;B use <strong>different <code>Call-ID</code>s</strong>, nodes mirror SIP and RTCP via <strong>HEP3</strong> to <strong>HOMER</strong>. Copying Leg&nbsp;A's <code>Call-ID</code> into Leg&nbsp;B's <code>X-CID</code> stitches one call ladder.
           </p>
         </div>
         <aside class="margin-note">
-          <span class="mn-title">Zero-Impact Packet Capture</span>
-          Kamailio (<code>siptrace</code>), RTPEngine, and FreeSWITCH stream HEP3 mirrors over UDP to HOMER asynchronously — eliminating the need to run ad-hoc <code>tcpdump</code> on live production voice nodes during a 2&nbsp;a.m. incident.
+          <span class="mn-title">Async packet capture</span>
+          Kamailio (<code>siptrace</code>), RTPEngine, and FreeSWITCH stream UDP HEP3 async, avoiding live <code>tcpdump</code>.
         </aside>
       </div>
     </section>
 
-    <!-- SECTION 4: INTERACTIVE LAB 07 -->
     <section id="lab-07" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">Interactive Instrument</span>
-        <h2>Lab 07: Production PBX Capacity, Attack &amp; Failover Simulator</h2>
+        <span class="sec-label">Live lab</span>
+        <h2>Lab 07: Capacity, attack, and failover simulator</h2>
       </div>
 
       <div class="prose">
         <p>
-          Push the cluster to 2,000+ concurrent calls, unleash a <strong>SIPVicious flood</strong>, and kill <strong>B2BUA Node&nbsp;#2</strong> mid-flight. Watch monolithic user-space systems saturate — then enable the production Kamailio + Kernel RTPEngine + Hardening defenses and tune transcoding passthrough until fraud risk is <strong>Low</strong>, healthy-node drops hit <strong>0</strong>, and CPU stays <strong>&lt; 75%</strong>.
+          Push to 2,000+ calls with a <strong>SIPVicious flood</strong> and <strong>Node&nbsp;#2 down</strong>, then enable edge defenses and passthrough until fraud is <strong>Low</strong>, drops hit <strong>0</strong>, and CPU stays <strong>&lt; 75%</strong>.
         </p>
       </div>
 
       <figure class="ve-figure">
         <div class="ve-frame" id="lab07-root">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">Production PBX Capacity, Attack &amp; Failover Simulator</span>
-            <span class="chip" data-st="info" id="lab07-badge">Challenge: Survive SIPVicious + Node #2 Crash at &ge; 2,000 calls</span>
+            <span class="ve-frame-title">PBX capacity, attack, and failover simulator</span>
+            <span class="chip" data-st="info" id="lab07-badge">Challenge: survive flood + Node #2 crash at &ge; 2,000 calls</span>
           </div>
 
           <div class="lab-panel" style="border-top:none;border-bottom:1px solid var(--border);">
             <div class="lab-grid">
               <div class="control-group">
                 <label for="lab07-calls">
-                  <span>Concurrent Calls</span>
+                  <span>Concurrent calls</span>
                   <output id="lab07-calls-out">400 calls</output>
                 </label>
                 <input type="range" id="lab07-calls" min="50" max="5000" step="50" value="400" />
@@ -361,22 +348,22 @@
             </div>
 
             <div class="btn-row" id="lab07-faults">
-              <span class="sec-label" style="margin-right:0.25rem;">Stress / Faults:</span>
-              <button class="btn-toggle" type="button" data-toggle="attack" aria-pressed="false">Simulate SIPVicious Flood</button>
+              <span class="sec-label" style="margin-right:0.25rem;">Faults:</span>
+              <button class="btn-toggle" type="button" data-toggle="attack" aria-pressed="false">Simulate SIPVicious flood</button>
               <button class="btn-toggle" type="button" data-toggle="node2Down" aria-pressed="false">Kill B2BUA Node #2</button>
             </div>
 
             <div class="btn-row" id="lab07-defenses">
-              <span class="sec-label" style="margin-right:0.25rem;">Architecture &amp; Defenses:</span>
-              <button class="btn-toggle" type="button" data-toggle="edgeProxy" aria-pressed="false">Kamailio Edge + Pike Rate Limit</button>
+              <span class="sec-label" style="margin-right:0.25rem;">Defenses:</span>
+              <button class="btn-toggle" type="button" data-toggle="edgeProxy" aria-pressed="false">Kamailio edge + pike rate limit</button>
               <button class="btn-toggle" type="button" data-toggle="kernelRtp" aria-pressed="false">Kernel RTPEngine</button>
-              <button class="btn-toggle" type="button" data-toggle="hardening" aria-pressed="false">TLS + SRTP + Dialplan Geo-Cap</button>
+              <button class="btn-toggle" type="button" data-toggle="hardening" aria-pressed="false">TLS + SRTP + dialplan geo-cap</button>
             </div>
 
             <div class="btn-row" id="lab07-checklist">
-              <span class="chip" id="lab07-c-load">Calls &ge; 2,000 + Flood + Node #2 Down</span>
-              <span class="chip" id="lab07-c-fraud">Fraud Risk: Low</span>
-              <span class="chip" id="lab07-c-drops">Healthy-Node Drops: 0</span>
+              <span class="chip" id="lab07-c-load">Calls &ge; 2,000 + flood + Node #2 down</span>
+              <span class="chip" id="lab07-c-fraud">Fraud risk: low</span>
+              <span class="chip" id="lab07-c-drops">Healthy-node drops: 0</span>
               <span class="chip" id="lab07-c-cpu">Max CPU &lt; 75%</span>
             </div>
           </div>
@@ -392,7 +379,7 @@
               <span class="kpi-sub" id="lab07-kpi-cps-sub">Clean call rate</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">RTP Bandwidth</span>
+              <span class="kpi-label">RTP bandwidth</span>
               <span class="kpi-val" id="lab07-kpi-bw">114 Mbps</span>
               <span class="kpi-sub" id="lab07-kpi-bw-sub">2 anchored legs duplex</span>
             </div>
@@ -402,17 +389,17 @@
               <span class="kpi-sub" id="lab07-kpi-rtpcpu-sub">User-space relay</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">B2BUA Node CPU</span>
+              <span class="kpi-label">B2BUA node CPU</span>
               <span class="kpi-val" id="lab07-kpi-b2bcpu">24%</span>
               <span class="kpi-sub" id="lab07-kpi-b2bcpu-sub">3 healthy nodes</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Healthy Drops</span>
+              <span class="kpi-label">Healthy drops</span>
               <span class="kpi-val" id="lab07-kpi-drops">0</span>
               <span class="kpi-sub" id="lab07-kpi-drops-sub">Active calls on live nodes</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Fraud Risk</span>
+              <span class="kpi-label">Fraud risk</span>
               <span class="kpi-val" id="lab07-kpi-fraud"><span class="chip" data-st="risk">High</span></span>
               <span class="kpi-sub" id="lab07-kpi-fraud-sub">Port 5060 exposed</span>
             </div>
@@ -426,38 +413,37 @@
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            Production Capacity &amp; Failover Simulator. To earn verification, enable <strong>SIPVicious Flood</strong> and <strong>Kill B2BUA Node&nbsp;#2</strong> at <strong>&ge; 2,000 calls</strong>, then mitigate fraud risk to <strong>Low</strong>, healthy-node drops to <strong>0</strong>, and both RTPEngine and B2BUA CPU under <strong>75%</strong>.
+            Enable <strong>SIPVicious flood</strong> and <strong>Kill B2BUA Node&nbsp;#2</strong> at <strong>&ge; 2,000 calls</strong>, then hit <strong>Low</strong> fraud risk, <strong>0</strong> healthy-node drops, and both CPUs under <strong>75%</strong> to pass the check
           </span>
         </figcaption>
       </figure>
     </section>
 
-    <!-- SECTION 5: SOCRATIC CHECK -->
     <section id="socratic-check" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">Verify Mastery</span>
-        <h2>Defend production SBC, transcoding, and HA invariants</h2>
+        <span class="sec-label">Checks</span>
+        <h2>Check your SBC, transcoding, and HA intuition</h2>
       </div>
       <div data-socratic-module="m7-security-scale"></div>
 
       <div class="callout">
-        <div><span class="chip" data-st="ok">Done When</span></div>
+        <div><span class="chip" data-st="ok">Done when</span></div>
         <p>
-          You can draw the Kamailio + RTPEngine + B2BUA + Redis/Postgres/HOMER stack, defend five toll-fraud controls, explain why active audio survives a 3-second proxy restart, explain why transcoding leaves kernel space and spikes CPU 15&times;, and trace correlated Leg&nbsp;A/B ladders using <code>X-CID</code>.
+          You can draw the Kamailio + RTPEngine + B2BUA stack, name five toll-fraud controls, explain proxy-restart audio survival, explain 15&times; transcode CPU, and link legs via <code>X-CID</code>.
         </p>
       </div>
     </section>
 
     <nav class="module-pager" aria-label="Module navigation">
-      <a class="btn" href="./06-pstn-trunks-webrtc.html">&larr; Module 06: PSTN Trunks &amp; WebRTC</a>
-      <a class="btn-primary" href="../tutor.html#exam">Final Mixed Exam &amp; 2 a.m. Incident &rarr;</a>
+      <a class="btn" href="./06-pstn-trunks-webrtc.html">&larr; Module 06: PSTN trunks and WebRTC</a>
+      <a class="btn-primary" href="../tutor.html#exam">Final mixed exam and 2 a.m. incident &rarr;</a>
     </nav>
   </main>
 
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <span>Module 07 · Security, SBC &amp; Scale · RFC 3263 / Kamailio / xt_RTPENGINE / HEP3</span>
-      <span><a href="../index.html">Overview</a> · <a href="../tutor.html">Socratic Workbench</a></span>
+      <span>Module 07 · Security, SBC, and scale · RFC 3263 / Kamailio / xt_RTPENGINE / HEP3</span>
+      <span><a href="../index.html">Overview</a> · <a href="../tutor.html">Tutor</a></span>
     </div>
   </footer>
 

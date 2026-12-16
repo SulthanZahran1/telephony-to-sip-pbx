@@ -5,38 +5,38 @@
  *  3. Blind Transfer (REFER RFC 3515)
  *  4. Attended Transfer (Bridge Swap + Replaces RFC 3891)
  *  5. 3-Party Mix-Minus Conference (O_i = S - X_i)
- * Verifies lab pass once learner reaches final step on BOTH Attended Transfer AND 3-Party Mix-Minus.
+ * Verifies lab pass once learner reaches final step on both Attended Transfer and 3-Party Mix-Minus.
  */
 (() => {
   const MODULE_ID = 'm5-pbx-call-control';
 
   const SCENARIOS = {
     'early-media': {
-      title: '183 Early Media + PRACK (RFC 3262 / 3960)',
+      title: '183 early media + PRACK (RFC 3262 / 3960)',
       steps: [
         {
-          caption: 'Step 1: Alice invites a PSTN number via the B2BUA, advertising Supported: 100rel so reliable provisional responses (PRACK) can carry early SDP.',
-          legs: 'Leg A + Leg B (Pending)',
+          caption: 'Step 1: Alice invites a PSTN number via the B2BUA with Supported: 100rel so provisional responses can carry early SDP.',
+          legs: 'Leg A + Leg B (pending)',
           legsSub: 'Initial INVITE',
-          bridge: 'Allocated (Idle)',
+          bridge: 'Allocated (idle)',
           bridgeSub: 'Waiting for SDP answer',
           sdp: 'Offer: PCMU / 101',
           sdpSub: 'Supported: 100rel',
-          billing: 'Unbilled (Pre-ANM)',
+          billing: 'Unbilled (pre-ANM)',
           billingSub: 'Calling state',
-          trace: 'Alice -> B2BUA: INVITE sip:+14155550199@pbx.local\n  Supported: 100rel\n  SDP Offer: c=10.0.1.15 m=audio 16400 PCMU\nB2BUA -> Carrier: INVITE (Leg B, Supported: 100rel)',
+          trace: 'Alice -> B2BUA: INVITE sip:+14155550199@pbx.local\n  Supported: 100rel\n  SDP offer: c=10.0.1.15 m=audio 16400 PCMU\nB2BUA -> Carrier: INVITE (Leg B, Supported: 100rel)',
           nodes: {
             left: { name: 'Alice (1001)', sub: 'Supported: 100rel', state: 'key' },
-            topRight: { name: 'PSTN Carrier', sub: 'ISUP IAM received', state: 'normal' },
-            botRight: { name: 'Billing Engine', sub: 'ANM = false (0 s)', state: 'dashed' }
+            topRight: { name: 'PSTN carrier', sub: 'ISUP IAM received', state: 'normal' },
+            botRight: { name: 'Billing engine', sub: 'ANM = false (0 s)', state: 'dashed' }
           },
           arrows: [{ from: 'L', to: 'C', label: 'INVITE (100rel)', kind: 'hot' }, { from: 'C', to: 'TR', label: 'INVITE Leg B', kind: 'info' }],
           bridgeLabel: 'Bridge waiting for 183 SDP',
           bridgeActive: 'none'
         },
         {
-          caption: 'Step 2: Carrier returns 183 Session Progress with Require: 100rel, RSeq: 1, and SDP to stream a custom network announcement before answering.',
-          legs: 'Leg A + Leg B (Early)',
+          caption: 'Step 2: Carrier returns 183 Session Progress with Require: 100rel, RSeq: 1, and SDP to play a network announcement before answer.',
+          legs: 'Leg A + Leg B (early)',
           legsSub: 'Early dialog created',
           bridge: 'Carrier -> Alice',
           bridgeSub: 'One-way early RTP',
@@ -44,54 +44,54 @@
           sdpSub: 'Require: 100rel, RSeq: 1',
           billing: 'Unbilled (0 s)',
           billingSub: 'No 200 OK / ANM yet',
-          trace: 'Carrier -> B2BUA: 183 Session Progress\n  Require: 100rel | RSeq: 1\n  SDP Answer: c=192.0.2.50 m=audio 42100 a=sendonly\nB2BUA -> Alice: 183 Session Progress (RSeq: 1, SDP :30000)',
+          trace: 'Carrier -> B2BUA: 183 Session Progress\n  Require: 100rel | RSeq: 1\n  SDP answer: c=192.0.2.50 m=audio 42100 a=sendonly\nB2BUA -> Alice: 183 Session Progress (RSeq: 1, SDP :30000)',
           nodes: {
             left: { name: 'Alice (1001)', sub: 'Receives 183 + SDP', state: 'normal' },
-            topRight: { name: 'PSTN Carrier', sub: '183 RSeq: 1 + SDP', state: 'key' },
-            botRight: { name: 'Billing Engine', sub: 'Still Unbilled (0 s)', state: 'dashed' }
+            topRight: { name: 'PSTN carrier', sub: '183 RSeq: 1 + SDP', state: 'key' },
+            botRight: { name: 'Billing engine', sub: 'Unbilled (0 s)', state: 'dashed' }
           },
-          arrows: [{ from: 'TR', to: 'C', label: '183 + SDP (RSeq:1)', kind: 'hot' }, { from: 'C', to: 'L', label: '183 Early Media', kind: 'hot' }],
+          arrows: [{ from: 'TR', to: 'C', label: '183 + SDP (RSeq:1)', kind: 'hot' }, { from: 'C', to: 'L', label: '183 early media', kind: 'hot' }],
           bridgeLabel: 'Early SDP negotiated (needs PRACK)',
           bridgeActive: 'early'
         },
         {
-          caption: 'Step 3: Because 183 carries SDP over UDP, Alice sends PRACK (RAck: 1 1 INVITE) and the B2BUA relays PRACK to Carrier, stopping 183 retransmissions.',
-          legs: 'Leg A + Leg B (Early)',
+          caption: 'Step 3: Alice confirms 183 over UDP with PRACK (RAck: 1 1 INVITE); B2BUA relays PRACK to the carrier and stops 183 retries.',
+          legs: 'Leg A + Leg B (early)',
           legsSub: 'PRACK confirmed',
           bridge: 'Carrier => Alice',
-          bridgeSub: 'Downstream announcement',
+          bridgeSub: 'Downstream prompt',
           sdp: 'RAck: 1 1 INVITE',
           sdpSub: 'Reliable 183 ACKed',
-          billing: 'Unbilled (Capped)',
+          billing: 'Unbilled (capped)',
           billingSub: 'Carrier caps early media',
-          trace: 'Alice -> B2BUA: PRACK (RAck: 1 1 INVITE) -> 200 OK (PRACK)\nB2BUA -> Carrier: PRACK -> 200 OK (PRACK)\nRTP [One-Way]: Carrier "All circuits busy..." -> Bridge -> Alice',
+          trace: 'Alice -> B2BUA: PRACK (RAck: 1 1 INVITE) -> 200 OK (PRACK)\nB2BUA -> Carrier: PRACK -> 200 OK (PRACK)\nRTP [one-way]: Carrier "All circuits busy..." -> Bridge -> Alice',
           nodes: {
             left: { name: 'Alice (1001)', sub: 'Hears carrier prompt', state: 'ok' },
-            topRight: { name: 'PSTN Carrier', sub: 'Streams 1-way RTP', state: 'ok' },
-            botRight: { name: 'Toll-Bypass Guard', sub: 'Blocks upstream RTP', state: 'normal' }
+            topRight: { name: 'PSTN carrier', sub: 'Streams 1-way RTP', state: 'ok' },
+            botRight: { name: 'Toll-bypass guard', sub: 'Blocks upstream RTP', state: 'normal' }
           },
-          arrows: [{ from: 'L', to: 'C', label: 'PRACK (RAck: 1)', kind: 'info' }, { from: 'TR', to: 'C', label: '1-Way Early RTP', kind: 'ok' }, { from: 'C', to: 'L', label: 'Early RTP -> Alice', kind: 'ok' }],
-          bridgeLabel: 'Downstream-only Early Media (Anti-Toll-Bypass)',
+          arrows: [{ from: 'L', to: 'C', label: 'PRACK (RAck: 1)', kind: 'info' }, { from: 'TR', to: 'C', label: '1-way early RTP', kind: 'ok' }, { from: 'C', to: 'L', label: 'Early RTP -> Alice', kind: 'ok' }],
+          bridgeLabel: 'Downstream-only early media (anti-toll-bypass)',
           bridgeActive: 'early-rtp'
         },
         {
-          caption: 'Step 4: Destination finally answers with 200 OK (ISUP ANM). Bridge opens full two-way sendrecv RTP and the CDR starts counting billsec.',
-          legs: 'Leg A + Leg B (Confirmed)',
-          legsSub: 'Full dialog established',
-          bridge: 'A <-> B (Full Duplex)',
+          caption: 'Step 4: Target answers 200 OK (ISUP ANM). The bridge opens two-way sendrecv RTP and the CDR starts counting billsec.',
+          legs: 'Leg A + Leg B (confirmed)',
+          legsSub: 'Full dialog open',
+          bridge: 'A <-> B (full duplex)',
           bridgeSub: ':30000 <-> :30002',
           sdp: 'a=sendrecv',
           sdpSub: 'Two-way voice live',
-          billing: 'BILLING ACTIVE',
+          billing: 'Billing active',
           billingSub: 'answer_time stamped',
-          trace: 'Carrier -> B2BUA: 200 OK (INVITE) -> ACK\nB2BUA -> Alice: 200 OK (INVITE) -> ACK\nCDR: answer_time = NOW() | Bridge: Full-duplex RTP A <-> B',
+          trace: 'Carrier -> B2BUA: 200 OK (INVITE) -> ACK\nB2BUA -> Alice: 200 OK (INVITE) -> ACK\nCDR: answer_time = NOW() | Bridge: full-duplex RTP A <-> B',
           nodes: {
             left: { name: 'Alice (1001)', sub: 'Two-way talk', state: 'ok' },
-            topRight: { name: 'PSTN Carrier', sub: '200 OK (ANM)', state: 'ok' },
-            botRight: { name: 'Billing Engine', sub: 'billsec ticking', state: 'ok' }
+            topRight: { name: 'PSTN carrier', sub: '200 OK (ANM)', state: 'ok' },
+            botRight: { name: 'Billing engine', sub: 'billsec ticking', state: 'ok' }
           },
           arrows: [{ from: 'TR', to: 'C', label: '200 OK (ANM)', kind: 'ok' }, { from: 'C', to: 'L', label: '200 OK -> ACK', kind: 'ok' }],
-          bridgeLabel: 'Full-Duplex Bridged RTP: Leg A <-> Leg B',
+          bridgeLabel: 'Full-duplex bridged RTP: Leg A <-> Leg B',
           bridgeActive: 'ab'
         }
       ]
@@ -101,82 +101,82 @@
       title: 'Hold + Music on Hold (RFC 6337)',
       steps: [
         {
-          caption: 'Step 1: Alice and Bob are in an active two-way call anchored across the B2BUA RTP bridge (both legs a=sendrecv).',
+          caption: 'Step 1: Alice and Bob talk over the B2BUA RTP bridge with both legs set to a=sendrecv.',
           legs: 'Leg A + Leg B',
           legsSub: 'Active 2-way call',
           bridge: 'A <-> B',
           bridgeSub: ':30000 <-> :30002',
           sdp: 'a=sendrecv',
           sdpSub: 'Both sides speaking',
-          billing: 'Active Talk',
+          billing: 'Active talk',
           billingSub: 'CDR billsec running',
-          trace: 'Leg A (Alice): sendrecv on :30000\nLeg B (Bob):   sendrecv on :30002\nBridge Table:  slot[A] <-> slot[B]',
+          trace: 'Leg A (Alice): sendrecv on :30000\nLeg B (Bob):   sendrecv on :30002\nBridge table:  slot[A] <-> slot[B]',
           nodes: {
             left: { name: 'Alice (1001)', sub: 'a=sendrecv', state: 'ok' },
             topRight: { name: 'Bob (1002)', sub: 'a=sendrecv', state: 'ok' },
-            botRight: { name: 'MoH Generator', sub: 'Standby (idle)', state: 'dashed' }
+            botRight: { name: 'MoH generator', sub: 'Standby (idle)', state: 'dashed' }
           },
           arrows: [{ from: 'L', to: 'C', label: 'RTP A', kind: 'ok' }, { from: 'C', to: 'TR', label: 'RTP B', kind: 'ok' }],
           bridgeLabel: 'Bridged: Leg A <-> Leg B',
           bridgeActive: 'ab'
         },
         {
-          caption: 'Step 2: Alice presses Hold. Her phone sends a mid-dialog re-INVITE with a=sendonly (preserving real IP/port so RTCP stays alive).',
+          caption: 'Step 2: Alice presses Hold. Her phone sends a mid-dialog re-INVITE with a=sendonly while keeping the real IP and port so RTCP stays alive.',
           legs: 'Leg A (re-INVITE) + B',
           legsSub: 'Hold requested',
           bridge: 'Switching...',
           bridgeSub: 'Preparing MoH slot',
           sdp: 'Offer: a=sendonly',
-          sdpSub: 'RFC 6337 Hold',
-          billing: 'Held (Active)',
+          sdpSub: 'RFC 6337 hold',
+          billing: 'Held (active)',
           billingSub: 'Dialog stays open',
           trace: 'Alice -> B2BUA: re-INVITE (CSeq: 2 INVITE)\n  c=IN IP4 10.0.1.15\n  m=audio 16400 RTP/AVP 0 101\n  a=sendonly',
           nodes: {
             left: { name: 'Alice (1001)', sub: 're-INVITE a=sendonly', state: 'key' },
             topRight: { name: 'Bob (1002)', sub: 'Still connected', state: 'normal' },
-            botRight: { name: 'MoH Generator', sub: 'Loading moh.wav', state: 'key' }
+            botRight: { name: 'MoH generator', sub: 'Loading moh.wav', state: 'key' }
           },
           arrows: [{ from: 'L', to: 'C', label: 're-INVITE (sendonly)', kind: 'hot' }],
           bridgeLabel: 'Detaching Leg A from Leg B',
           bridgeActive: 'switching'
         },
         {
-          caption: 'Step 3: B2BUA replies 200 OK (a=recvonly) to Alice, unbridges Leg A, and injects local Music on Hold RTP directly into Bob on Leg B.',
-          legs: 'Leg A (Held) | Leg B (MoH)',
+          caption: 'Step 3: B2BUA replies 200 OK (a=recvonly) to Alice, unbridges Leg A, and injects local Music on Hold RTP into Bob on Leg B.',
+          legs: 'Leg A (held) | Leg B (MoH)',
           legsSub: 'Legs decoupled',
           bridge: 'MoH -> Leg B',
           bridgeSub: 'Leg A isolated',
           sdp: 'A: recvonly | B: sendrecv',
           sdpSub: 'Bob hears hold music',
-          billing: 'On Hold (MoH)',
-          billingSub: 'Bob never dropped',
-          trace: 'B2BUA -> Alice: 200 OK (a=recvonly) -> ACK\nBridge Table:\n  slot[A] -> PARKED (no audio sent to Bob)\n  local_moh_wav -> slot[B] (50 pkt/s G.711 RTP)',
+          billing: 'On hold (MoH)',
+          billingSub: 'Bob stays connected',
+          trace: 'B2BUA -> Alice: 200 OK (a=recvonly) -> ACK\nBridge table:\n  slot[A] -> parked (no audio sent to Bob)\n  local_moh_wav -> slot[B] (50 pkt/s G.711 RTP)',
           nodes: {
             left: { name: 'Alice (1001)', sub: 'Held (200 recvonly)', state: 'dashed' },
             topRight: { name: 'Bob (1002)', sub: 'Hears Music on Hold', state: 'ok' },
-            botRight: { name: 'MoH Generator', sub: 'Streaming 50 pkt/s', state: 'ok' }
+            botRight: { name: 'MoH generator', sub: 'Streaming 50 pkt/s', state: 'ok' }
           },
-          arrows: [{ from: 'C', to: 'L', label: '200 OK (recvonly)', kind: 'info' }, { from: 'BR', to: 'C', label: 'MoH PCM -> RTP', kind: 'hot' }, { from: 'C', to: 'TR', label: 'MoH Audio -> Bob', kind: 'ok' }],
-          bridgeLabel: 'Leg A Parked · Local MoH -> Leg B',
+          arrows: [{ from: 'C', to: 'L', label: '200 OK (recvonly)', kind: 'info' }, { from: 'BR', to: 'C', label: 'MoH PCM -> RTP', kind: 'hot' }, { from: 'C', to: 'TR', label: 'MoH audio -> Bob', kind: 'ok' }],
+          bridgeLabel: 'Leg A parked · Local MoH -> Leg B',
           bridgeActive: 'moh'
         },
         {
-          caption: 'Step 4: Alice presses Resume. Her phone sends re-INVITE (a=sendrecv); B2BUA stops MoH and re-bridges Leg A <-> Leg B seamlessly.',
-          legs: 'Leg A + Leg B (Resumed)',
+          caption: 'Step 4: Alice presses Resume. Her phone sends re-INVITE (a=sendrecv); B2BUA stops MoH and re-bridges Leg A <-> Leg B.',
+          legs: 'Leg A + Leg B (resumed)',
           legsSub: 'Full duplex restored',
           bridge: 'A <-> B',
           bridgeSub: 'MoH stopped',
           sdp: 'a=sendrecv',
           sdpSub: 'Normal talk resumed',
-          billing: 'Active Talk',
+          billing: 'Active talk',
           billingSub: 'Zero call drops',
-          trace: 'Alice -> B2BUA: re-INVITE (a=sendrecv) -> 200 OK (a=sendrecv) -> ACK\nBridge Table: Stop MoH; restore slot[A] <-> slot[B]',
+          trace: 'Alice -> B2BUA: re-INVITE (a=sendrecv) -> 200 OK (a=sendrecv) -> ACK\nBridge table: stop MoH; restore slot[A] <-> slot[B]',
           nodes: {
             left: { name: 'Alice (1001)', sub: 'Resumed (sendrecv)', state: 'ok' },
             topRight: { name: 'Bob (1002)', sub: 'Hears Alice again', state: 'ok' },
-            botRight: { name: 'MoH Generator', sub: 'Stopped', state: 'dashed' }
+            botRight: { name: 'MoH generator', sub: 'Stopped', state: 'dashed' }
           },
-          arrows: [{ from: 'L', to: 'C', label: 're-INVITE (sendrecv)', kind: 'ok' }, { from: 'C', to: 'TR', label: 'RTP A <-> B Restored', kind: 'ok' }],
+          arrows: [{ from: 'L', to: 'C', label: 're-INVITE (sendrecv)', kind: 'ok' }, { from: 'C', to: 'TR', label: 'RTP A <-> B restored', kind: 'ok' }],
           bridgeLabel: 'Resumed: Leg A <-> Leg B',
           bridgeActive: 'ab'
         }
@@ -184,10 +184,10 @@
     },
 
     'blind-transfer': {
-      title: 'Blind Transfer (REFER RFC 3515)',
+      title: 'Blind transfer (REFER RFC 3515)',
       steps: [
         {
-          caption: 'Step 1: Alice is speaking with Bob (Leg A <-> Leg B) and wants to transfer Bob straight to Charlie without calling Charlie first.',
+          caption: 'Step 1: Alice talks with Bob (Leg A <-> Leg B) and transfers Bob to Charlie without consulting Charlie first.',
           legs: 'Leg A + Leg B',
           legsSub: 'Pre-transfer active call',
           bridge: 'A <-> B',
@@ -196,18 +196,18 @@
           sdpSub: 'Active dialog',
           billing: 'Active',
           billingSub: 'Transfer pending',
-          trace: 'Active Call: Alice (Leg A) <-> B2BUA Bridge <-> Bob (Leg B)',
+          trace: 'Active call: Alice (Leg A) <-> B2BUA bridge <-> Bob (Leg B)',
           nodes: {
             left: { name: 'Alice (1001)', sub: 'Transferor (Leg A)', state: 'ok' },
             topRight: { name: 'Bob (1002)', sub: 'Transferee (Leg B)', state: 'ok' },
-            botRight: { name: 'Charlie (1003)', sub: 'Idle (Target)', state: 'dashed' }
+            botRight: { name: 'Charlie (1003)', sub: 'Idle (target)', state: 'dashed' }
           },
           arrows: [{ from: 'L', to: 'C', label: 'RTP Leg A', kind: 'ok' }, { from: 'C', to: 'TR', label: 'RTP Leg B', kind: 'ok' }],
-          bridgeLabel: 'Active Bridge: Leg A <-> Leg B',
+          bridgeLabel: 'Active bridge: Leg A <-> Leg B',
           bridgeActive: 'ab'
         },
         {
-          caption: 'Step 2: Alice sends REFER with Refer-To: sip:1003@pbx.local. B2BUA replies 202 Accepted, holds Bob on ringback, and opens an implicit NOTIFY subscription.',
+          caption: 'Step 2: Alice sends REFER with Refer-To: sip:1003@pbx.local. B2BUA replies 202 Accepted, plays ringback to Bob, and opens an implicit NOTIFY subscription.',
           legs: 'Leg A + Leg B',
           legsSub: 'REFER accepted',
           bridge: 'Ringback -> Leg B',
@@ -223,12 +223,12 @@
             botRight: { name: 'Charlie (1003)', sub: 'Target queued', state: 'normal' }
           },
           arrows: [{ from: 'L', to: 'C', label: 'REFER (Refer-To: 1003)', kind: 'hot' }],
-          bridgeLabel: 'Leg B parked on Ringback while dialing Leg C',
+          bridgeLabel: 'Leg B on ringback while dialing Leg C',
           bridgeActive: 'switching'
         },
         {
-          caption: 'Step 3: B2BUA originates brand-new Leg C (INVITE) to Charlie and reports progress to Alice via NOTIFY (message/sipfrag: SIP/2.0 180 Ringing).',
-          legs: 'Leg A + B + Leg C (New)',
+          caption: 'Step 3: B2BUA originates Leg C (INVITE) to Charlie and reports progress to Alice via NOTIFY (message/sipfrag: SIP/2.0 180 Ringing).',
+          legs: 'Leg A + B + Leg C (new)',
           legsSub: 'Dialing Charlie',
           bridge: 'Leg B waiting for C',
           bridgeSub: 'NOTIFY sipfrag active',
@@ -240,15 +240,15 @@
           nodes: {
             left: { name: 'Alice (1001)', sub: 'NOTIFY: 180 Ringing', state: 'normal' },
             topRight: { name: 'Bob (1002)', sub: 'Leg B alive', state: 'normal' },
-            botRight: { name: 'Charlie (1003)', sub: 'Leg C Ringing...', state: 'key' }
+            botRight: { name: 'Charlie (1003)', sub: 'Leg C ringing...', state: 'key' }
           },
           arrows: [{ from: 'C', to: 'BR', label: 'INVITE (Leg C)', kind: 'info' }, { from: 'C', to: 'L', label: 'NOTIFY (180 sipfrag)', kind: 'hot' }],
           bridgeLabel: 'Originating Leg C to Charlie',
           bridgeActive: 'switching'
         },
         {
-          caption: 'Step 4: Charlie answers 200 OK! B2BUA sends NOTIFY (SIP/2.0 200 OK) to Alice, splices Leg B <-> Leg C, and Alice hangs up Leg A with BYE.',
-          legs: 'Leg B + Leg C (Active)',
+          caption: 'Step 4: Charlie answers 200 OK. B2BUA sends NOTIFY (SIP/2.0 200 OK) to Alice, splices Leg B <-> Leg C, and Alice ends Leg A with BYE.',
+          legs: 'Leg B + Leg C (active)',
           legsSub: 'Leg A closed (BYE)',
           bridge: 'Leg B <-> Leg C',
           bridgeSub: 'Bob talks to Charlie',
@@ -256,55 +256,55 @@
           sdpSub: 'Transfer complete',
           billing: 'Transferred',
           billingSub: 'Alice out of path',
-          trace: 'Charlie -> B2BUA: 200 OK -> ACK\nB2BUA -> Alice: NOTIFY (message/sipfrag: SIP/2.0 200 OK)\nAlice -> B2BUA: BYE [Leg A]\nBridge Table: slot[B] <-> slot[C] (Full duplex)',
+          trace: 'Charlie -> B2BUA: 200 OK -> ACK\nB2BUA -> Alice: NOTIFY (message/sipfrag: SIP/2.0 200 OK)\nAlice -> B2BUA: BYE [Leg A]\nBridge table: slot[B] <-> slot[C] (full duplex)',
           nodes: {
-            left: { name: 'Alice (1001)', sub: 'Leg A -> BYE (Done)', state: 'dashed' },
+            left: { name: 'Alice (1001)', sub: 'Leg A -> BYE (done)', state: 'dashed' },
             topRight: { name: 'Bob (1002)', sub: 'Bridged to Charlie', state: 'ok' },
-            botRight: { name: 'Charlie (1003)', sub: 'Leg C Active (200 OK)', state: 'ok' }
+            botRight: { name: 'Charlie (1003)', sub: 'Leg C active (200 OK)', state: 'ok' }
           },
           arrows: [{ from: 'L', to: 'C', label: 'BYE (Leg A)', kind: 'risk' }, { from: 'C', to: 'TR', label: 'RTP Leg B', kind: 'ok' }, { from: 'C', to: 'BR', label: 'RTP Leg C', kind: 'ok' }],
-          bridgeLabel: 'Blind Transfer Complete: Leg B <-> Leg C',
+          bridgeLabel: 'Blind transfer complete: Leg B <-> Leg C',
           bridgeActive: 'bc'
         }
       ]
     },
 
     'attended-transfer': {
-      title: 'Attended Transfer (Bridge Swap + Replaces RFC 3891)',
+      title: 'Attended transfer (bridge swap + Replaces RFC 3891)',
       steps: [
         {
-          caption: 'Step 1: Call 1 is active — Alice speaks to Bob across Leg A1 <-> Leg B1.',
+          caption: 'Step 1: Call 1 is active — Alice talks to Bob across Leg A1 <-> Leg B1.',
           legs: 'Call 1: A1 + B1',
           legsSub: 'Single active call',
           bridge: 'A1 <-> B1',
           bridgeSub: 'Normal conversation',
           sdp: 'Call 1: sendrecv',
           sdpSub: 'Cid-A1 / Cid-B1',
-          billing: 'Call 1 Active',
+          billing: 'Call 1 active',
           billingSub: 'Pre-consult',
-          trace: 'Call 1 Active:\n  Leg A1 (Alice) <-> Bridge <-> Leg B1 (Bob)',
+          trace: 'Call 1 active:\n  Leg A1 (Alice) <-> Bridge <-> Leg B1 (Bob)',
           nodes: {
             left: { name: 'Alice (1001)', sub: 'Call 1: Leg A1 active', state: 'ok' },
             topRight: { name: 'Bob · Leg B1', sub: 'Speaking with Alice', state: 'ok' },
             botRight: { name: 'Charlie · Leg B2', sub: 'Not yet dialed', state: 'dashed' }
           },
           arrows: [{ from: 'L', to: 'C', label: 'Leg A1 RTP', kind: 'ok' }, { from: 'C', to: 'TR', label: 'Leg B1 RTP', kind: 'ok' }],
-          bridgeLabel: 'Call 1 Bridged: Leg A1 <-> Leg B1',
+          bridgeLabel: 'Call 1 bridged: Leg A1 <-> Leg B1',
           bridgeActive: 'ab'
         },
         {
-          caption: 'Step 2: Alice puts Bob on Hold (re-INVITE a=sendonly on Leg A1). B2BUA injects MoH into Leg B1 so Bob waits comfortably.',
-          legs: 'Call 1: A1 (Hold) + B1 (MoH)',
-          legsSub: 'Bob parked safely',
+          caption: 'Step 2: Alice puts Bob on hold (re-INVITE a=sendonly on Leg A1). B2BUA streams MoH into Leg B1.',
+          legs: 'Call 1: A1 (hold) + B1 (MoH)',
+          legsSub: 'Bob parked on MoH',
           bridge: 'MoH -> Leg B1',
           bridgeSub: 'A1 paused',
           sdp: 'A1: sendonly',
           sdpSub: 'B1 receives MoH',
-          billing: 'Call 1 Held',
+          billing: 'Call 1 held',
           billingSub: 'Ready to consult',
-          trace: 'Alice -> B2BUA: re-INVITE [Leg A1] (a=sendonly) -> 200 OK (a=recvonly)\nBridge: Local MoH -> Leg B1 (Bob)',
+          trace: 'Alice -> B2BUA: re-INVITE [Leg A1] (a=sendonly) -> 200 OK (a=recvonly)\nBridge: local MoH -> Leg B1 (Bob)',
           nodes: {
-            left: { name: 'Alice (1001)', sub: 'Call 1 Held (sendonly)', state: 'key' },
+            left: { name: 'Alice (1001)', sub: 'Call 1 held (sendonly)', state: 'key' },
             topRight: { name: 'Bob · Leg B1', sub: 'Listening to MoH', state: 'normal' },
             botRight: { name: 'Charlie · Leg B2', sub: 'About to consult', state: 'dashed' }
           },
@@ -313,103 +313,103 @@
           bridgeActive: 'switching'
         },
         {
-          caption: 'Step 3: Alice dials Charlie on Call 2 (Leg A2 <-> Leg B2). Charlie answers 200 OK and confirms he is ready to speak with Bob.',
-          legs: '4 Legs (A1,B1 + A2,B2)',
-          legsSub: 'Consultative call live',
+          caption: 'Step 3: Alice dials Charlie on Call 2 (Leg A2 <-> Leg B2). Charlie answers 200 OK and agrees to take the call.',
+          legs: '4 legs (A1,B1 + A2,B2)',
+          legsSub: 'Consult call live',
           bridge: 'MoH->B1 | A2<->B2',
           bridgeSub: 'Two active calls on PBX',
           sdp: 'A2<->B2: sendrecv',
           sdpSub: 'B1 still on MoH',
-          billing: 'Consult Live',
-          billingSub: 'Both B1 & B2 anchored',
-          trace: 'Call 1: Leg A1 (held) | MoH -> Leg B1 (Bob)\nCall 2: Leg A2 (Alice) <-> Bridge <-> Leg B2 (Charlie, 200 OK)\nKey insight: BOTH Bob (B1) and Charlie (B2) already terminate on the PBX bridge!',
+          billing: 'Consult live',
+          billingSub: 'Both B1 and B2 anchored',
+          trace: 'Call 1: Leg A1 (held) | MoH -> Leg B1 (Bob)\nCall 2: Leg A2 (Alice) <-> Bridge <-> Leg B2 (Charlie, 200 OK)\nKey point: both Bob (B1) and Charlie (B2) already terminate on the PBX bridge',
           nodes: {
-            left: { name: 'Alice (1001)', sub: 'A1 Held · A2 Talking', state: 'ok' },
+            left: { name: 'Alice (1001)', sub: 'A1 held · A2 talking', state: 'ok' },
             topRight: { name: 'Bob · Leg B1', sub: 'Anchored (MoH)', state: 'normal' },
             botRight: { name: 'Charlie · Leg B2', sub: 'Anchored (200 OK)', state: 'ok' }
           },
           arrows: [{ from: 'L', to: 'C', label: 'Call 2: Leg A2', kind: 'ok' }, { from: 'C', to: 'BR', label: 'Call 2: Leg B2', kind: 'ok' }],
-          bridgeLabel: 'Consult Live: MoH -> B1 | A2 <-> B2',
+          bridgeLabel: 'Consult live: MoH -> B1 | A2 <-> B2',
           bridgeActive: 'consult'
         },
         {
-          caption: 'Step 4: Alice clicks Complete Transfer, sending REFER on Call 1 with Refer-To carrying ?Replaces=<Call2-Dialog-ID> (RFC 3891).',
+          caption: 'Step 4: Alice completes the transfer, sending REFER on Call 1 with Refer-To carrying ?Replaces=<Call2-Dialog-ID> (RFC 3891).',
           legs: 'REFER + Replaces',
-          legsSub: 'Linking Call 1 & Call 2',
+          legsSub: 'Linking Call 1 and Call 2',
           bridge: 'Swapping B1 <-> B2',
           bridgeSub: 'Zero new INVITEs',
           sdp: 'RFC 3891 Replaces',
           sdpSub: 'Atomic bridge splice',
           billing: 'Splicing...',
           billingSub: '202 Accepted',
-          trace: 'Alice -> B2BUA: REFER [on Leg A1]\n  Refer-To: <sip:1003@pbx.local?Replaces=cid-A2%3Bto-tag%3Dp2%3Bfrom-tag%3Da2>\nB2BUA -> Alice: 202 Accepted\nB2BUA looks up Call 2 dialog -> finds Leg B2 already anchored!',
+          trace: 'Alice -> B2BUA: REFER [on Leg A1]\n  Refer-To: <sip:1003@pbx.local?Replaces=cid-A2%3Bto-tag%3Dp2%3Bfrom-tag%3Da2>\nB2BUA -> Alice: 202 Accepted\nB2BUA looks up Call 2 dialog -> finds Leg B2 already anchored',
           nodes: {
             left: { name: 'Alice (1001)', sub: 'REFER ?Replaces=A2', state: 'key' },
             topRight: { name: 'Bob · Leg B1', sub: 'Stopping MoH...', state: 'key' },
             botRight: { name: 'Charlie · Leg B2', sub: 'Matched by Replaces', state: 'key' }
           },
           arrows: [{ from: 'L', to: 'C', label: 'REFER (?Replaces=A2)', kind: 'hot' }],
-          bridgeLabel: 'Atomic Bridge Swap Preparing: Leg B1 <-> Leg B2',
+          bridgeLabel: 'Atomic bridge swap preparing: Leg B1 <-> Leg B2',
           bridgeActive: 'switching'
         },
         {
-          caption: 'Step 5: Complete! B2BUA stops MoH, splices Leg B1 <-> Leg B2 directly inside its RTP bridge (NO new INVITE to Bob or Charlie), and sends BYE to Alice\'s A1 & A2.',
-          legs: 'Leg B1 + Leg B2 ONLY',
-          legsSub: 'A1 & A2 closed (BYE)',
+          caption: 'Step 5: B2BUA stops MoH, splices Leg B1 <-> Leg B2 in its RTP bridge (no new INVITE to Bob or Charlie), and sends BYE to Alice\'s A1 and A2.',
+          legs: 'Leg B1 + Leg B2',
+          legsSub: 'A1 and A2 closed (BYE)',
           bridge: 'Leg B1 <-> Leg B2',
           bridgeSub: 'Direct PBX splice',
-          sdp: 'B1 & B2 intact',
+          sdp: 'B1 and B2 intact',
           sdpSub: '0 new INVITEs placed',
-          billing: 'Transfer Complete',
-          billingSub: 'Bob & Charlie live',
-          trace: 'B2BUA Bridge Action:\n  1. Stop MoH on Leg B1\n  2. Rewire RTP forwarding table: slot[B1] <-> slot[B2]\n  3. Send BYE on Leg A1 & BYE on Leg A2 -> Alice exits cleanly\nResult: Bob and Charlie converse seamlessly on existing dialogs!',
+          billing: 'Transfer complete',
+          billingSub: 'Bob and Charlie live',
+          trace: 'B2BUA bridge action:\n  1. Stop MoH on Leg B1\n  2. Rewire RTP forwarding table: slot[B1] <-> slot[B2]\n  3. Send BYE on Leg A1 and BYE on Leg A2 -> Alice exits\nResult: Bob and Charlie talk on their existing dialogs',
           nodes: {
             left: { name: 'Alice (1001)', sub: 'BYE A1 + BYE A2', state: 'dashed' },
-            topRight: { name: 'Bob · Leg B1', sub: 'Bridged to Charlie!', state: 'ok' },
-            botRight: { name: 'Charlie · Leg B2', sub: 'Bridged to Bob!', state: 'ok' }
+            topRight: { name: 'Bob · Leg B1', sub: 'Bridged to Charlie', state: 'ok' },
+            botRight: { name: 'Charlie · Leg B2', sub: 'Bridged to Bob', state: 'ok' }
           },
-          arrows: [{ from: 'C', to: 'L', label: 'BYE A1 & BYE A2', kind: 'risk' }, { from: 'C', to: 'TR', label: 'RTP Leg B1', kind: 'ok' }, { from: 'C', to: 'BR', label: 'RTP Leg B2', kind: 'ok' }],
-          bridgeLabel: 'BRIDGE SWAPPED: Leg B1 <-> Leg B2 (0 New INVITEs)',
+          arrows: [{ from: 'C', to: 'L', label: 'BYE A1 and BYE A2', kind: 'risk' }, { from: 'C', to: 'TR', label: 'RTP Leg B1', kind: 'ok' }, { from: 'C', to: 'BR', label: 'RTP Leg B2', kind: 'ok' }],
+          bridgeLabel: 'Bridge swapped: Leg B1 <-> Leg B2 (0 new INVITEs)',
           bridgeActive: 'bc'
         }
       ]
     },
 
     'mix-minus': {
-      title: '3-Party Mix-Minus Conference (O_i = S - X_i)',
+      title: '3-party mix-minus conference (O_i = S - X_i)',
       steps: [
         {
           caption: 'Step 1: Alice, Bob, and Charlie dial Conference Bridge 3000. Each terminates an independent RTP leg on the B2BUA MCU.',
-          legs: '3 Legs (A, B, C)',
+          legs: '3 legs (A, B, C)',
           legsSub: 'Conf room 3000',
-          bridge: 'MCU 3-Way Room',
+          bridge: 'MCU 3-way room',
           bridgeSub: '20 ms frame clock',
           sdp: 'G.711 / Opus / G.711',
           sdpSub: 'Mixed codecs allowed',
-          billing: 'Conf Active',
+          billing: 'Conf active',
           billingSub: '3 participants',
-          trace: 'Room 3000 Members:\n  Leg A (Alice):   G.711 PCMU 8 kHz\n  Leg B (Bob):     Opus 48 kHz (resampled to 8 kHz PCM)\n  Leg C (Charlie): G.711 PCMU 8 kHz',
+          trace: 'Room 3000 members:\n  Leg A (Alice):   G.711 PCMU 8 kHz\n  Leg B (Bob):     Opus 48 kHz (resampled to 8 kHz PCM)\n  Leg C (Charlie): G.711 PCMU 8 kHz',
           mixSamples: { a: 420, b: -180, c: 310, phase: 'decode' },
           nodes: {
-            left: { name: 'Alice (X_A = +420)', sub: 'Joined Room 3000', state: 'ok' },
-            topRight: { name: 'Bob (X_B = -180)', sub: 'Joined Room 3000', state: 'ok' },
-            botRight: { name: 'Charlie (X_C = +310)', sub: 'Joined Room 3000', state: 'ok' }
+            left: { name: 'Alice (X_A = +420)', sub: 'Joined room 3000', state: 'ok' },
+            topRight: { name: 'Bob (X_B = -180)', sub: 'Joined room 3000', state: 'ok' },
+            botRight: { name: 'Charlie (X_C = +310)', sub: 'Joined room 3000', state: 'ok' }
           },
           arrows: [{ from: 'L', to: 'C', label: 'X_A (+420)', kind: 'info' }, { from: 'TR', to: 'C', label: 'X_B (-180)', kind: 'info' }, { from: 'BR', to: 'C', label: 'X_C (+310)', kind: 'info' }],
-          bridgeLabel: 'Decode all 3 legs to 16-bit Linear PCM',
+          bridgeLabel: 'Decode all 3 legs to 16-bit linear PCM',
           bridgeActive: 'mix'
         },
         {
-          caption: 'Step 2: MCU computes the single shared linear sum S = X_A + X_B + X_C = +420 + (-180) + (+310) = +550. Broadcasting S directly would echo every speaker back to themselves!',
-          legs: '3 Legs -> 1 Sum Bus',
+          caption: 'Step 2: MCU computes one linear sum S = X_A + X_B + X_C = +420 + (-180) + (+310) = +550. Broadcasting S directly would echo every speaker back to themselves.',
+          legs: '3 legs -> 1 sum bus',
           legsSub: 'Linear PCM addition',
           bridge: 'S = +550',
-          bridgeSub: 'Do NOT broadcast S!',
-          sdp: '16-bit Linear PCM',
+          bridgeSub: 'Never broadcast S',
+          sdp: '16-bit linear PCM',
           sdpSub: 'O(N) single sum',
-          billing: 'Warning if Naive',
+          billing: 'Echo risk if naive',
           billingSub: '200 ms self-echo risk',
-          trace: 'Linear PCM Frame Sample t:\n  X_A = +420 | X_B = -180 | X_C = +310\n  Total Sum S = 420 - 180 + 310 = +550\n  [!] If we send S (+550) to Alice, she hears her own +420 echoed 200 ms late -> speakerphone howl!',
+          trace: 'Linear PCM frame sample t:\n  X_A = +420 | X_B = -180 | X_C = +310\n  Total sum S = 420 - 180 + 310 = +550\n  Note: sending S (+550) to Alice echoes her own +420 back 200 ms late, causing feedback howl',
           mixSamples: { a: 420, b: -180, c: 310, phase: 'sum' },
           nodes: {
             left: { name: 'Alice (X_A = +420)', sub: 'Would hear echo if S sent', state: 'normal' },
@@ -417,28 +417,28 @@
             botRight: { name: 'Charlie (X_C = +310)', sub: 'Would hear echo if S sent', state: 'normal' }
           },
           arrows: [{ from: 'L', to: 'C', label: '+420', kind: 'hot' }, { from: 'TR', to: 'C', label: '-180', kind: 'hot' }, { from: 'BR', to: 'C', label: '+310', kind: 'hot' }],
-          bridgeLabel: 'Total Sum S = X_A + X_B + X_C = +550',
+          bridgeLabel: 'Total sum S = X_A + X_B + X_C = +550',
           bridgeActive: 'mix'
         },
         {
-          caption: 'Step 3: Mix-Minus Subtraction! For each speaker i, the MCU computes O_i = S - X_i: Alice gets +130 (B+C), Bob gets +730 (A+C), Charlie gets +240 (A+B).',
-          legs: '3 Unique Output Mixes',
+          caption: 'Step 3: Mix-minus subtraction computes O_i = S - X_i per speaker: Alice gets +130 (B+C), Bob gets +730 (A+C), Charlie gets +240 (A+B).',
+          legs: '3 unique output mixes',
           legsSub: 'Zero self-echo',
           bridge: 'O_i = S - X_i',
           bridgeSub: 'A:+130 B:+730 C:+240',
-          sdp: 'Re-Encoded per Leg',
+          sdp: 'Re-encoded per leg',
           sdpSub: 'Clean conference',
-          billing: 'Mix-Minus Live',
+          billing: 'Mix-minus live',
           billingSub: 'Zero feedback loop',
-          trace: 'Mix-Minus Per-Leg Subtraction (S = +550):\n  O_A = S - X_A = 550 -  420 = +130  (Bob + Charlie only)\n  O_B = S - X_B = 550 -(-180)= +730  (Alice + Charlie only)\n  O_C = S - X_C = 550 -  310 = +240  (Alice + Bob only)\nRe-encode each O_i to its leg codec & transmit 20 ms RTP!',
+          trace: 'Mix-minus per-leg subtraction (S = +550):\n  O_A = S - X_A = 550 -  420 = +130  (Bob + Charlie only)\n  O_B = S - X_B = 550 -(-180)= +730  (Alice + Charlie only)\n  O_C = S - X_C = 550 -  310 = +240  (Alice + Bob only)\nRe-encode each O_i to its leg codec and transmit 20 ms RTP',
           mixSamples: { a: 420, b: -180, c: 310, phase: 'minus' },
           nodes: {
-            left: { name: 'Alice Out (+130)', sub: 'Hears Bob + Charlie', state: 'ok' },
-            topRight: { name: 'Bob Out (+730)', sub: 'Hears Alice + Charlie', state: 'ok' },
-            botRight: { name: 'Charlie Out (+240)', sub: 'Hears Alice + Bob', state: 'ok' }
+            left: { name: 'Alice out (+130)', sub: 'Hears Bob + Charlie', state: 'ok' },
+            topRight: { name: 'Bob out (+730)', sub: 'Hears Alice + Charlie', state: 'ok' },
+            botRight: { name: 'Charlie out (+240)', sub: 'Hears Alice + Bob', state: 'ok' }
           },
           arrows: [{ from: 'C', to: 'L', label: 'O_A = B+C (+130)', kind: 'ok' }, { from: 'C', to: 'TR', label: 'O_B = A+C (+730)', kind: 'ok' }, { from: 'C', to: 'BR', label: 'O_C = A+B (+240)', kind: 'ok' }],
-          bridgeLabel: 'Mix-Minus Complete: O_A=+130 | O_B=+730 | O_C=+240',
+          bridgeLabel: 'Mix-minus complete: O_A=+130 | O_B=+730 | O_C=+240',
           bridgeActive: 'mix-out'
         }
       ]
@@ -527,7 +527,7 @@
 
     return `
       <rect x="24" y="294" width="872" height="58" rx="6" fill="var(--surface)" stroke="var(--border-bright)" />
-      <text x="40" y="328" font-size="11" font-weight="600" class="mono" fill="var(--accent)">PCM</text>
+      <text x="40" y="328" font-size="11" font-weight="500" class="mono" fill="var(--accent)">PCM</text>
       ${bars}
     `;
   };
@@ -588,7 +588,7 @@
       bridgeInner = `<path class="ve-e is-ok" d="M 354 166 L 566 132" style="color:var(--ok)" marker-end="url(#l5-ah)" marker-start="url(#l5-ah)" />`;
     } else if (step.bridgeActive === 'bc') {
       bridgeInner = `<path class="ve-e is-ok" d="M 556 128 C 460 128, 460 218, 556 218" style="color:var(--ok)" marker-end="url(#l5-ah)" marker-start="url(#l5-ah)" />
-        <text x="430" y="176" text-anchor="middle" font-size="11" class="mono" fill="var(--ok)">SPLICED</text>`;
+        <text x="430" y="176" text-anchor="middle" font-size="11" class="mono" fill="var(--ok)">Spliced</text>`;
     } else if (step.bridgeActive === 'moh') {
       bridgeInner = `<path class="ve-e is-hot" d="M 548 214 C 482 214, 482 132, 558 132" style="color:var(--accent)" marker-end="url(#l5-ah)" />
         <text x="424" y="176" text-anchor="middle" font-size="11" class="mono" fill="var(--accent)">MoH -&gt; B</text>`;
@@ -597,12 +597,12 @@
         <text x="460" y="142" text-anchor="middle" font-size="10.5" class="mono dim">MoH -&gt; B1 | A2 &harr; B2</text>`;
     } else if (step.bridgeActive === 'early-rtp') {
       bridgeInner = `<path class="ve-e is-ok" d="M 564 132 L 354 166" style="color:var(--ok)" marker-end="url(#l5-ah)" />
-        <text x="460" y="198" text-anchor="middle" font-size="10.5" class="mono dim">1-Way Downstream Only</text>`;
+        <text x="460" y="198" text-anchor="middle" font-size="10.5" class="mono dim">1-way downstream only</text>`;
     } else if (step.bridgeActive === 'mix' || step.bridgeActive === 'mix-out') {
       const col = step.bridgeActive === 'mix-out' ? 'var(--ok)' : 'var(--accent)';
       bridgeInner = `
         <circle cx="460" cy="172" r="30" fill="var(--surface-2)" stroke="${col}" stroke-width="2" />
-        <text x="460" y="168" text-anchor="middle" font-size="12" font-weight="600" class="mono">${step.bridgeActive === 'mix-out' ? 'S - X_i' : 'Sum S'}</text>
+        <text x="460" y="168" text-anchor="middle" font-size="12" font-weight="500" class="mono">${step.bridgeActive === 'mix-out' ? 'S - X_i' : 'Sum S'}</text>
         <text x="460" y="185" text-anchor="middle" font-size="10" class="mono dim">+550</text>
       `;
     } else {
@@ -617,40 +617,36 @@
       </defs>
 
       <rect class="ve-bnd" x="14" y="14" width="206" height="266" rx="6" />
-      <text class="ve-bnd-t" x="26" y="34">Leg A / Caller</text>
+      <text class="ve-bnd-t" x="26" y="34">Leg A / caller</text>
 
       <rect class="ve-bnd" x="304" y="14" width="312" height="266" rx="6" />
-      <text class="ve-bnd-t" x="318" y="34">B2BUA Signaling + RTP Bridge</text>
+      <text class="ve-bnd-t" x="318" y="34">B2BUA signaling + RTP bridge</text>
 
       <rect class="ve-bnd" x="688" y="14" width="218" height="266" rx="6" />
-      <text class="ve-bnd-t" x="702" y="34">Peer Legs / Media Apps</text>
+      <text class="ve-bnd-t" x="702" y="34">Peer legs / media apps</text>
 
-      <!-- Left Node -->
       <g class="${nodeBoxClass(step.nodes.left.state)}">
         <rect class="box" x="28" y="114" width="176" height="76" rx="6" />
-        <text x="116" y="144" text-anchor="middle" font-size="13.5" font-weight="600">${escapeXml(step.nodes.left.name)}</text>
+        <text x="116" y="144" text-anchor="middle" font-size="13.5" font-weight="500">${escapeXml(step.nodes.left.name)}</text>
         <text x="116" y="165" text-anchor="middle" font-size="10.5" class="mono dim">${escapeXml(step.nodes.left.sub)}</text>
       </g>
 
-      <!-- Center B2BUA Bridge -->
       <g class="ve-n is-key">
         <rect class="box" x="320" y="58" width="280" height="202" rx="6" />
-        <text x="460" y="84" text-anchor="middle" font-size="13.5" font-weight="600">B2BUA Core &amp; RTP Bridge</text>
+        <text x="460" y="84" text-anchor="middle" font-size="13.5" font-weight="500">B2BUA core and RTP bridge</text>
         <text x="460" y="104" text-anchor="middle" font-size="10.5" class="mono dim">${escapeXml(step.bridgeLabel)}</text>
         ${bridgeInner}
       </g>
 
-      <!-- Top Right Node -->
       <g class="${nodeBoxClass(step.nodes.topRight.state)}">
         <rect class="box" x="704" y="68" width="186" height="76" rx="6" />
-        <text x="797" y="98" text-anchor="middle" font-size="13.5" font-weight="600">${escapeXml(step.nodes.topRight.name)}</text>
+        <text x="797" y="98" text-anchor="middle" font-size="13.5" font-weight="500">${escapeXml(step.nodes.topRight.name)}</text>
         <text x="797" y="119" text-anchor="middle" font-size="10.5" class="mono dim">${escapeXml(step.nodes.topRight.sub)}</text>
       </g>
 
-      <!-- Bottom Right Node -->
       <g class="${nodeBoxClass(step.nodes.botRight.state)}">
         <rect class="box" x="704" y="176" width="186" height="76" rx="6" />
-        <text x="797" y="206" text-anchor="middle" font-size="13.5" font-weight="600">${escapeXml(step.nodes.botRight.name)}</text>
+        <text x="797" y="206" text-anchor="middle" font-size="13.5" font-weight="500">${escapeXml(step.nodes.botRight.name)}</text>
         <text x="797" y="227" text-anchor="middle" font-size="10.5" class="mono dim">${escapeXml(step.nodes.botRight.sub)}</text>
       </g>
 
@@ -677,14 +673,14 @@
     if (chkAtt) {
       chkAtt.dataset.st = state.completed.has('attended-transfer') ? 'ok' : '';
       chkAtt.textContent = state.completed.has('attended-transfer')
-        ? 'Attended Transfer: Verified'
-        : 'Attended Transfer: Step to end';
+        ? 'Attended transfer: verified'
+        : 'Attended transfer: step to end';
     }
     if (chkMix) {
       chkMix.dataset.st = state.completed.has('mix-minus') ? 'ok' : '';
       chkMix.textContent = state.completed.has('mix-minus')
-        ? '3-Party Mix-Minus: Verified'
-        : '3-Party Mix-Minus: Step to end';
+        ? '3-party mix-minus: verified'
+        : '3-party mix-minus: step to end';
     }
 
     if (
@@ -703,10 +699,10 @@
     if (badge) {
       if (state.passed) {
         badge.dataset.st = 'ok';
-        badge.textContent = 'Lab Challenge Verified';
+        badge.textContent = 'Lab verified';
       } else {
         badge.dataset.st = 'info';
-        badge.textContent = 'Challenge: Complete Attended Transfer & 3-Party Mix-Minus';
+        badge.textContent = 'Challenge: finish attended transfer and 3-party mix-minus';
       }
     }
   };

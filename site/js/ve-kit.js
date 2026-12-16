@@ -16,7 +16,7 @@
     document.documentElement.dataset.theme = mode;
     for (const btn of document.querySelectorAll('[data-theme-toggle]')) {
       btn.setAttribute('aria-pressed', String(mode === 'dark'));
-      btn.textContent = mode === 'dark' ? 'Paper Light' : 'Dark Ink';
+      btn.textContent = mode === 'dark' ? 'Light' : 'Dark';
     }
   };
   const savedTheme = (() => {

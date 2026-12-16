@@ -10,60 +10,60 @@
 
   const CODECS = {
     g711: { name: 'G.711 PCMU / PCMA', kbps: 64, clock: 8000, note: 'Uncompressed 8-bit companded PCM (8 B/ms)' },
-    g722: { name: 'G.722 Wideband', kbps: 64, clock: 16000, note: '16 kHz wideband speech in 64 kbps (RTP clock 8000)' },
-    opus: { name: 'Opus Voice (32 kbps)', kbps: 32, clock: 48000, note: 'Adaptive wideband/fullband with built-in FEC' },
-    g729: { name: 'G.729A', kbps: 8, clock: 8000, note: 'High-compression 10 ms frames; headers dominate wire rate' }
+    g722: { name: 'G.722 wideband', kbps: 64, clock: 16000, note: '16 kHz wideband speech in 64 kbps (RTP clock 8000)' },
+    opus: { name: 'Opus voice (32 kbps)', kbps: 32, clock: 48000, note: 'Adaptive wideband/fullband with built-in FEC' },
+    g729: { name: 'G.729A', kbps: 8, clock: 8000, note: 'Compressed 10 ms frames; headers dominate wire rate' }
   };
 
   const Q850_MAP = {
     '16': {
       cause: 16,
-      isup: 'REL (Normal Call Clearing)',
+      isup: 'REL (normal call clearing)',
       sip: 'BYE / 200 OK',
       header: 'BYE sip:bob@203.0.113.44:5060 SIP/2.0\nReason: Q.850;cause=16;text="Normal call clearing"',
-      meaning: 'Standard hangup after conversation; billing stops at this instant.'
+      meaning: 'Normal hangup; billing stops here.'
     },
     '17': {
       cause: 17,
-      isup: 'REL (User Busy)',
+      isup: 'REL (user busy)',
       sip: '486 Busy Here',
       header: 'SIP/2.0 486 Busy Here\nReason: Q.850;cause=17;text="User busy"',
-      meaning: 'Remote line is occupied; triggers voicemail or busy tone (billsec = 0).'
+      meaning: 'Line occupied; routes to voicemail or busy tone (billsec = 0).'
     },
     '1': {
       cause: 1,
-      isup: 'REL (Unallocated / Unassigned Number)',
+      isup: 'REL (unallocated number)',
       sip: '404 Not Found',
       header: 'SIP/2.0 404 Not Found\nReason: Q.850;cause=1;text="Unallocated number"',
-      meaning: 'Dialed E.164 number does not exist in carrier routing tables.'
+      meaning: 'Dialed E.164 number is not assigned in carrier routing tables.'
     },
     '19': {
       cause: 19,
-      isup: 'REL (No Answer from User)',
+      isup: 'REL (no answer)',
       sip: '480 Temporarily Unavailable',
       header: 'SIP/2.0 480 Temporarily Unavailable\nReason: Q.850;cause=19;text="No answer"',
-      meaning: 'Phone rang past the alerting timer without an ANM / 200 OK answer.'
+      meaning: 'Phone rang past the alerting timer without ANM / 200 OK.'
     },
     '21': {
       cause: 21,
-      isup: 'REL (Call Rejected)',
+      isup: 'REL (call rejected)',
       sip: '603 Decline (or 403 Forbidden)',
       header: 'SIP/2.0 603 Decline\nReason: Q.850;cause=21;text="Call rejected"',
-      meaning: 'Called endpoint or carrier policy actively refused the call.'
+      meaning: 'Endpoint or carrier policy refused the call.'
     },
     '34': {
       cause: 34,
-      isup: 'REL (No Circuit / Channel Available)',
+      isup: 'REL (no circuit available)',
       sip: '503 Service Unavailable',
       header: 'SIP/2.0 503 Service Unavailable\nReason: Q.850;cause=34;text="No circuit available"',
-      meaning: 'Trunk saturated; SIP PBX should immediately fail over to Carrier B (LCR).'
+      meaning: 'Trunk full; fail over to Carrier B via LCR.'
     },
     '41': {
       cause: 41,
-      isup: 'REL (Temporary Failure)',
+      isup: 'REL (temporary failure)',
       sip: '503 Service Unavailable',
       header: 'SIP/2.0 503 Service Unavailable\nReason: Q.850;cause=41;text="Temporary failure"',
-      meaning: 'Transient upstream switch outage; safe to retry on an alternate route.'
+      meaning: 'Transient upstream switch outage; retry on an alternate route.'
     }
   };
 
@@ -119,15 +119,13 @@
     const renderWave = () => {
       waveSvg.innerHTML = '';
       const W = 920;
-      const H = 205;
       const left = 56;
       const right = W - 26;
       const plotW = right - left;
       const midY = 108;
       const amp = 56;
-      const windowMs = 2.0; // 2 ms window shows clear cycles at 3200 Hz (6.4 cycles) & 8 kHz (16 samples)
+      const windowMs = 2.0;
 
-      // Background axis & grid
       waveSvg.appendChild(el('rect', {
         x: left, y: 28, width: plotW, height: 152, rx: 4,
         fill: 'var(--surface)', stroke: 'var(--border)', 'stroke-width': 1
@@ -137,7 +135,6 @@
         stroke: 'var(--border-bright)', 'stroke-dasharray': '4 4', 'stroke-width': 1
       }));
 
-      // Time axis ticks
       for (let t = 0; t <= 4; t += 1) {
         const x = left + (t / 4) * plotW;
         waveSvg.appendChild(el('line', {
@@ -157,7 +154,6 @@
       const isAliased = fTone > nyq;
       const fRecon = aliasFrequency(fTone, fSample);
 
-      // Original continuous analog speech tone
       const ptsOrig = [];
       const steps = 260;
       for (let i = 0; i <= steps; i += 1) {
@@ -175,14 +171,12 @@
         'stroke-dasharray': isAliased ? '5 4' : 'none'
       }));
 
-      // If aliased, draw the false folded low-frequency waveform reconstructed by DAC
       if (isAliased) {
         const ptsAlias = [];
         for (let i = 0; i <= steps; i += 1) {
           const frac = i / steps;
           const tSec = (frac * windowMs) / 1000;
           const x = left + frac * plotW;
-          // Phase matches discrete sample points: sin(2*pi*fTone*n/fs) = -sin(2*pi*(fs-fTone)*n/fs)
           const sign = fTone < fSample ? -1 : 1;
           const y = midY - sign * Math.sin(2 * Math.PI * fRecon * tSec) * amp;
           ptsAlias.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`);
@@ -195,7 +189,6 @@
         }));
       }
 
-      // Sample points (cap visual clutter at 48 kHz by drawing crisp small dots)
       const nSamples = Math.floor((windowMs / 1000) * fSample);
       const dotR = fSample >= 48000 ? 2.2 : fSample >= 16000 ? 3.2 : 4.2;
       for (let n = 0; n <= nSamples; n += 1) {
@@ -217,16 +210,15 @@
         }));
       }
 
-      // Header legend inside SVG
       waveSvg.appendChild(el('text', {
-        x: left, y: 18, 'font-size': 11.5, class: 'mono', 'font-weight': 600
-      }, `Input ${fTone.toLocaleString()} Hz tone sampled at ${fSample.toLocaleString()} Hz (Nyquist ceiling ${nyq.toLocaleString()} Hz)`));
+        x: left, y: 18, 'font-size': 11.5, class: 'mono', 'font-weight': 500
+      }, `Input ${fTone.toLocaleString()} Hz tone at ${fSample.toLocaleString()} Hz (Nyquist ${nyq.toLocaleString()} Hz)`));
 
       const statusText = isAliased
-        ? `✕ ALIASING: ${fTone} Hz folds into false ${Math.round(fRecon)} Hz wave`
-        : `● NYQUIST SAFE: ${(fSample / fTone).toFixed(1)} samples/cycle`;
+        ? `✕ Aliasing: ${fTone} Hz folds into ${Math.round(fRecon)} Hz`
+        : `● Nyquist safe: ${(fSample / fTone).toFixed(1)} samples/cycle`;
       waveSvg.appendChild(el('text', {
-        x: right, y: 18, 'text-anchor': 'end', 'font-size': 11.5, class: 'mono', 'font-weight': 600,
+        x: right, y: 18, 'text-anchor': 'end', 'font-size': 11.5, class: 'mono', 'font-weight': 500,
         fill: isAliased ? 'var(--risk)' : 'var(--ok)'
       }, statusText));
     };
@@ -241,8 +233,6 @@
       const barY = 42;
       const barH = 48;
 
-      // Scale proportional to max possible G.711 40 ms packet (360 B) OR current packet cleanly
-      // Use proportional share of current packet so overhead % visually jumps out immediately!
       const total = calc.totalBytes;
       const wIp = (20 / total) * maxBarW;
       const wUdp = (8 / total) * maxBarW;
@@ -250,21 +240,19 @@
       const wHdr = wIp + wUdp + wRtp;
       const wPay = maxBarW - wHdr;
 
-      // IPv4 (20B)
       rulerHdr.appendChild(el('rect', {
         x: left, y: barY, width: wIp, height: barH,
         fill: 'var(--accent-dim)', stroke: 'var(--accent)', 'stroke-width': 1.5
       }));
       if (wIp >= 42) {
         rulerHdr.appendChild(el('text', {
-          x: left + wIp / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', 'font-weight': 600
+          x: left + wIp / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', 'font-weight': 500
         }, 'IPv4'));
         rulerHdr.appendChild(el('text', {
           x: left + wIp / 2, y: barY + 37, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono dim'
         }, '20 B'));
       }
 
-      // UDP (8B)
       const xUdp = left + wIp;
       rulerHdr.appendChild(el('rect', {
         x: xUdp, y: barY, width: wUdp, height: barH,
@@ -272,14 +260,13 @@
       }));
       if (wUdp >= 34) {
         rulerHdr.appendChild(el('text', {
-          x: xUdp + wUdp / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', 'font-weight': 600
+          x: xUdp + wUdp / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', 'font-weight': 500
         }, 'UDP'));
         rulerHdr.appendChild(el('text', {
           x: xUdp + wUdp / 2, y: barY + 37, 'text-anchor': 'middle', 'font-size': 10, class: 'mono dim'
         }, '8 B'));
       }
 
-      // RTP (12B)
       const xRtp = xUdp + wUdp;
       rulerHdr.appendChild(el('rect', {
         x: xRtp, y: barY, width: wRtp, height: barH,
@@ -287,32 +274,29 @@
       }));
       if (wRtp >= 38) {
         rulerHdr.appendChild(el('text', {
-          x: xRtp + wRtp / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', 'font-weight': 600
+          x: xRtp + wRtp / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', 'font-weight': 500
         }, 'RTP'));
         rulerHdr.appendChild(el('text', {
           x: xRtp + wRtp / 2, y: barY + 37, 'text-anchor': 'middle', 'font-size': 10, class: 'mono dim'
         }, '12 B'));
       }
 
-      // Voice Payload
       const xPay = left + wHdr;
       rulerPay.appendChild(el('rect', {
         x: xPay, y: barY, width: wPay, height: barH,
         fill: 'var(--ok-dim)', stroke: 'var(--ok)', 'stroke-width': 1.6
       }));
       rulerPay.appendChild(el('text', {
-        x: xPay + wPay / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', 'font-weight': 600
-      }, `${CODECS[state.codec].name} Payload`));
+        x: xPay + wPay / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', 'font-weight': 500
+      }, `${CODECS[state.codec].name} payload`));
       rulerPay.appendChild(el('text', {
         x: xPay + wPay / 2, y: barY + 38, 'text-anchor': 'middle', 'font-size': 11, class: 'mono'
       }, `${calc.payloadBytes} B (${state.ptime} ms) · ${(100 - calc.overheadPct).toFixed(1)}% voice`));
 
-      // Title
       rulerDims.appendChild(el('text', {
-        x: left, y: 24, 'font-size': 11.5, class: 'mono', 'font-weight': 600
-      }, `Single Layer-3 VoIP Packet Structure — ${calc.totalBytes} B total × ${calc.pps} pkt/s = ${calc.wireKbps.toFixed(1)} kbps`));
+        x: left, y: 24, 'font-size': 11.5, class: 'mono', 'font-weight': 500
+      }, `Single L3 VoIP packet — ${calc.totalBytes} B × ${calc.pps} pkt/s = ${calc.wireKbps.toFixed(1)} kbps`));
 
-      // Dimension rail: Header 40 B
       const dimY = 114;
       const gHdrDim = el('g', { class: 've-dim is-key' });
       gHdrDim.appendChild(el('line', { x1: left, y1: dimY, x2: left + wHdr - 2, y2: dimY }));
@@ -323,7 +307,6 @@
       }, `40 B fixed (${calc.overheadPct.toFixed(1)}%)`));
       rulerDims.appendChild(gHdrDim);
 
-      // Dimension rail: Voice Payload
       const gPayDim = el('g', { class: 've-dim' });
       gPayDim.appendChild(el('line', { x1: xPay + 2, y1: dimY, x2: left + maxBarW, y2: dimY }));
       gPayDim.appendChild(el('line', { x1: xPay + 2, y1: dimY - 5, x2: xPay + 2, y2: dimY + 5 }));
@@ -346,7 +329,6 @@
       const isAliased = state.toneHz > nyquist;
       const reconHz = aliasFrequency(state.toneHz, state.sampleRate);
 
-      // Track lab milestones once learner interacts
       if (state.interacted) {
         if (state.codec === 'g711' && state.ptime === 10) state.seen10ms = true;
         if (state.codec === 'g711' && state.ptime === 20) state.seen20ms = true;
@@ -361,7 +343,6 @@
         );
       }
 
-      // Sync UI readouts
       document.getElementById('lab0-sr-out').textContent = `${state.sampleRate.toLocaleString()} Hz`;
       document.getElementById('lab0-tone-out').textContent = `${state.toneHz.toLocaleString()} Hz`;
       document.getElementById('lab0-ptime-out').textContent = `${state.ptime} ms`;
@@ -369,11 +350,10 @@
       srBtns.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.sr) === state.sampleRate)));
       ptimeBtns.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.ptime) === state.ptime)));
 
-      // KPIs
       document.getElementById('lab0-kpi-pps').textContent = `${pps} pps`;
       document.getElementById('lab0-kpi-pps-sub').textContent = `${state.ptime} ms framing`;
       document.getElementById('lab0-kpi-pay').textContent = `${payloadBytes} B`;
-      document.getElementById('lab0-kpi-pay-sub').textContent = `+ 40 B fixed hdr`;
+      document.getElementById('lab0-kpi-pay-sub').textContent = '+ 40 B fixed hdr';
 
       const ohEl = document.getElementById('lab0-kpi-oh');
       ohEl.textContent = `${overheadPct.toFixed(1)}%`;
@@ -388,24 +368,21 @@
       nyqEl.className = `kpi-val ${isAliased ? 'is-risk' : 'is-ok'}`;
       document.getElementById('lab0-kpi-nyq-sub').textContent = `f_s/2 = ${nyquist.toLocaleString()} Hz`;
 
-      // Q.850 mapper
       const q = Q850_MAP[state.q850] || Q850_MAP['16'];
       q850Wire.textContent = `# ISUP: ${q.isup} -> SIP: ${q.sip}\n${q.header}`;
 
-      // Diagnosis readout
       const nyqNote = isAliased
-        ? `Aliasing detected: a ${state.toneHz} Hz voice harmonic exceeds the ${nyquist} Hz Nyquist limit and reconstructs as a distorted ${Math.round(reconHz)} Hz phantom tone. Raise sample rate to at least 8 kHz.`
-        : `Nyquist satisfied (${state.sampleRate.toLocaleString()} Hz > 2 × ${state.toneHz.toLocaleString()} Hz).`;
-      readout.innerHTML = `<strong>Wire Breakdown:</strong> ${codec.name} at <code>${state.ptime} ms</code> packs <code>${payloadBytes} B</code> of speech behind <code>40 B</code> of IPv4/UDP/RTP headers (<code>${totalBytes} B</code> × <code>${pps} pps</code> = <strong>${wireKbps.toFixed(1)} kbps</strong> L3, <strong>${overheadPct.toFixed(1)}%</strong> header tax). ${nyqNote} <strong>Q.850 Cause ${q.cause}:</strong> ${q.meaning}`;
+        ? `Aliasing: ${state.toneHz} Hz exceeds the ${nyquist} Hz Nyquist limit and folds into ${Math.round(reconHz)} Hz. Raise sample rate to at least 8 kHz.`
+        : `Nyquist safe (${state.sampleRate.toLocaleString()} Hz > 2 × ${state.toneHz.toLocaleString()} Hz).`;
+      readout.innerHTML = `<strong>Packet math:</strong> ${codec.name} at <code>${state.ptime} ms</code> sends <code>${payloadBytes} B</code> voice + <code>40 B</code> headers (<code>${totalBytes} B</code> × <code>${pps} pps</code> = <strong>${wireKbps.toFixed(1)} kbps</strong> L3, <strong>${overheadPct.toFixed(1)}%</strong> overhead). ${nyqNote} <strong>Q.850 cause ${q.cause}:</strong> ${q.meaning}`;
 
-      // Checkpoints + badge
       badgeEl.innerHTML = state.passed
-        ? '<span class="chip" data-st="ok">Lab Challenge Verified</span>'
-        : '<span class="chip" data-st="info">Lab Challenge In Progress</span>';
+        ? '<span class="chip" data-st="ok">Lab verified</span>'
+        : '<span class="chip" data-st="info">In progress</span>';
 
       milestonesEl.innerHTML = [
-        `<span class="chip" data-st="${state.seen10ms ? 'ok' : 'info'}">1. G.711 @ 10 ms (96 kbps, 33.3%)</span>`,
-        `<span class="chip" data-st="${state.seen20ms ? 'ok' : 'info'}">2. G.711 @ 20 ms (80 kbps, 20.0%)</span>`,
+        `<span class="chip" data-st="${state.seen10ms ? 'ok' : 'info'}">1. G.711 at 10 ms (96 kbps, 33.3%)</span>`,
+        `<span class="chip" data-st="${state.seen20ms ? 'ok' : 'info'}">2. G.711 at 20 ms (80 kbps, 20.0%)</span>`,
         `<span class="chip" data-st="${state.verified8k ? 'ok' : 'info'}">3. Verify 8 kHz Nyquist-safe</span>`
       ].join('');
 
@@ -416,7 +393,6 @@
     srBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         state.interacted = true;
-        // Also credit the current 20 ms G.711 view if they were looking at it before changing controls
         if (state.codec === 'g711' && state.ptime === 20) state.seen20ms = true;
         state.sampleRate = Number(btn.dataset.sr);
         render();

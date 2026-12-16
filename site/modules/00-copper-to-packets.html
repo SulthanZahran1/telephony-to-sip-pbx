@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Module 00 · From Copper Wires to Packets — Telephony to SIP PBX</title>
-  <meta name="description" content="Why PSTN samples speech at 8 kHz (64 kbps G.711), how FXS/FXO copper loops work, why packetization overhead jumps at 10 ms, and how SIP mirrors SS7 ISUP." />
+  <title>Module 00 · Copper to packets — Telephony to SIP PBX</title>
+  <meta name="description" content="Why PSTN samples speech at 8 kHz (64 kbps G.711), how FXS and FXO loops work, why packet header overhead jumps at 10 ms, and how SIP maps to SS7 ISUP." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../css/ve-paper.css" />
 </head>
 <body>
@@ -16,19 +16,17 @@
       <a class="brand" href="../index.html">
         <span class="brand-mark" aria-hidden="true">SIP</span>
         <span>Telephony to SIP PBX</span>
-        <span class="brand-sep">/</span>
-        <span class="brand-sub">Module 00</span>
       </a>
       <nav class="header-nav" aria-label="Primary navigation">
         <a class="nav-link" href="../index.html">Overview</a>
-        <a class="nav-link" href="../tutor.html">Socratic Workbench</a>
-        <a class="nav-link" href="#lab">Live Lab</a>
-        <a class="nav-link" href="#checks">Socratic Checks</a>
+        <a class="nav-link" href="../tutor.html">Tutor</a>
+        <a class="nav-link" href="#lab">Live lab</a>
+        <a class="nav-link" href="#checks">Checks</a>
         <a class="skill-pill" href="../tutor.html">
           <span class="skill-pill-dot" aria-hidden="true"></span>
-          <span data-skill-pill>Mastery 0% (0/8)</span>
+          <span data-skill-pill>0% · 0/8</span>
         </a>
-        <button class="btn-ghost" type="button" data-theme-toggle aria-pressed="false">Dark Ink</button>
+        <button class="btn-ghost" type="button" data-theme-toggle aria-pressed="false">Dark</button>
       </nav>
     </div>
   </header>
@@ -37,35 +35,33 @@
     <div class="ve-toc-inner">
       <div class="ve-toc-links">
         <a href="#answer">ISUP to SIP</a>
-        <a href="#nyquist-pcm">8 kHz PCM &amp; Overhead</a>
-        <a href="#fxs-fxo">FXS vs FXO Loops</a>
-        <a href="#lab">Lab 00 Instrument</a>
-        <a href="#checks">Socratic Checks</a>
+        <a href="#nyquist-pcm">8 kHz PCM</a>
+        <a href="#fxs-fxo">FXS vs FXO</a>
+        <a href="#lab">Lab 00</a>
+        <a href="#checks">Checks</a>
       </div>
       <span class="pos">1 / 5</span>
     </div>
   </nav>
 
   <main class="page-shell">
-    <!-- FIRST VIEWPORT = THE ANSWER -->
     <header id="answer">
-      <div class="eyebrow">Act I · Module 00 · ITU-T G.711 · ITU-T Q.850 · RFC 3398</div>
-      <h1>Phone networks chop 8&nbsp;kHz speech into <span class="num">20&nbsp;ms</span> postcards — and SIP inherits SS7's call states.</h1>
+      <div class="eyebrow">Module 00 · Copper to packets · ITU-T G.711, Q.850, RFC 3398</div>
+      <h1>Why phone lines sample voice at <span class="num">8&nbsp;kHz</span></h1>
       <p class="lead">
-        Engineers who treat VoIP like an HTTP REST API get caught off guard by <b>20&nbsp;ms real-time budgets</b>, <b>8&nbsp;kHz sampling floors</b>, <b>copper power polarity</b>, and why a call moves through ringing, answer, and release phases. Every piece of SIP descends directly from the Public Switched Telephone Network (PSTN).
+        PSTN trunks sample speech at <strong>8,000&nbsp;Hz</strong> (64&nbsp;kbps), and VoIP packs it into <strong>20&nbsp;ms</strong> UDP frames. Every SIP phase maps directly from SS7 ISUP.
       </p>
       <div class="meta-line">
-        <span>Primary sources: ITU-T G.711 · Q.850 · IETF RFC 3398 &amp; RFC 3326</span>
-        <span>Python companion: <code>make lab-03</code></span>
+        <span>ITU-T G.711 · Q.850 · RFC 3398 &amp; RFC 3326</span>
+        <span>Python lab: <code>make lab-03</code></span>
       </div>
     </header>
 
-    <!-- HERO FIGURE: SS7 ISUP <-> SIP LOCKSTEP STEPPER -->
     <figure class="ve-figure ve-steps" data-start="first" data-interval="2500" aria-label="Lockstep comparison between SS7 ISUP circuit call setup and SIP packet call setup">
       <div class="ve-frame">
         <div class="ve-frame-head">
-          <span class="ve-frame-title">SS7 ISUP circuit signaling mapped 1:1 onto SIP (RFC 3398)</span>
-          <span class="ve-frame-meta">Step through the 5 call phases · billing begins only on ANM / 200 OK</span>
+          <span class="ve-frame-title">SS7 ISUP circuit signaling mapped 1:1 to SIP (RFC 3398)</span>
+          <span class="ve-frame-meta">5 call phases · billing starts on ANM / 200 OK</span>
         </div>
         <div class="ve-stage">
           <svg viewBox="0 0 960 365" role="img" aria-label="Side-by-side ladder comparing SS7 ISUP IAM, ACM, ANM, DS0 circuit, REL, RLC with SIP INVITE, 180 Ringing, 200 OK, ACK, RTP media, BYE, and 200 OK">
@@ -75,37 +71,33 @@
               </marker>
             </defs>
 
-            <!-- Boundary Left: PSTN SS7 ISUP -->
             <rect class="ve-bnd" x="14" y="14" width="448" height="338" rx="6" />
-            <text class="ve-bnd-t" x="28" y="34">Circuit-Switched PSTN · SS7 ISUP</text>
+            <text class="ve-bnd-t" x="28" y="34">Circuit-switched PSTN · SS7 ISUP</text>
 
-            <!-- Boundary Right: IP SIP / RTP -->
             <rect class="ve-bnd" x="498" y="14" width="448" height="338" rx="6" />
-            <text class="ve-bnd-t" x="512" y="34">Packet-Switched VoIP · SIP + RTP</text>
+            <text class="ve-bnd-t" x="512" y="34">Packet-switched VoIP · SIP + RTP</text>
 
-            <!-- Endpoint Boxes (always visible) -->
             <g class="ve-n" data-s="0">
               <rect class="box" x="34" y="48" width="136" height="44" rx="5" />
-              <text x="102" y="68" text-anchor="middle" font-size="12.5" font-weight="600">Originating Switch</text>
-              <text x="102" y="83" text-anchor="middle" font-size="10.5" class="mono dim">Class 5 Exchange</text>
+              <text x="102" y="68" text-anchor="middle" font-size="12.5" font-weight="500">Originating switch</text>
+              <text x="102" y="83" text-anchor="middle" font-size="10.5" class="mono dim">Class 5 exchange</text>
             </g>
             <g class="ve-n" data-s="0">
               <rect class="box" x="306" y="48" width="136" height="44" rx="5" />
-              <text x="374" y="68" text-anchor="middle" font-size="12.5" font-weight="600">Terminating Switch</text>
-              <text x="374" y="83" text-anchor="middle" font-size="10.5" class="mono dim">DS0 Trunk End</text>
+              <text x="374" y="68" text-anchor="middle" font-size="12.5" font-weight="500">Terminating switch</text>
+              <text x="374" y="83" text-anchor="middle" font-size="10.5" class="mono dim">DS0 trunk end</text>
             </g>
             <g class="ve-n" data-s="0">
               <rect class="box" x="518" y="48" width="136" height="44" rx="5" />
-              <text x="586" y="68" text-anchor="middle" font-size="12.5" font-weight="600">Caller SIP UA</text>
+              <text x="586" y="68" text-anchor="middle" font-size="12.5" font-weight="500">Caller SIP UA</text>
               <text x="586" y="83" text-anchor="middle" font-size="10.5" class="mono dim">sip:alice@pbx</text>
             </g>
             <g class="ve-n" data-s="0">
               <rect class="box" x="790" y="48" width="136" height="44" rx="5" />
-              <text x="858" y="68" text-anchor="middle" font-size="12.5" font-weight="600">Callee SIP UA</text>
+              <text x="858" y="68" text-anchor="middle" font-size="12.5" font-weight="500">Callee SIP UA</text>
               <text x="858" y="83" text-anchor="middle" font-size="10.5" class="mono dim">sip:bob@pbx</text>
             </g>
 
-            <!-- Lifelines -->
             <g data-s="0">
               <line x1="102" y1="92" x2="102" y2="338" stroke="var(--border-bright)" stroke-dasharray="4 4" stroke-width="1.2" />
               <line x1="374" y1="92" x2="374" y2="338" stroke="var(--border-bright)" stroke-dasharray="4 4" stroke-width="1.2" />
@@ -113,52 +105,47 @@
               <line x1="858" y1="92" x2="858" y2="338" stroke="var(--border-bright)" stroke-dasharray="4 4" stroke-width="1.2" />
             </g>
 
-            <!-- Step 1: IAM <-> INVITE -->
             <g data-s="1" data-ref="isup-map">
               <path class="ve-e is-sig is-hot" d="M 102 124 L 368 124" style="color:var(--accent)" marker-end="url(#m0-ah)" />
-              <text x="238" y="117" text-anchor="middle" font-size="11.5" class="mono" font-weight="600">IAM (Initial Address)</text>
+              <text x="238" y="117" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">IAM (Initial Address)</text>
               <path class="ve-e is-sig is-hot" d="M 586 124 L 852 124" style="color:var(--accent)" marker-end="url(#m0-ah)" />
-              <text x="722" y="117" text-anchor="middle" font-size="11.5" class="mono" font-weight="600">INVITE + SDP Offer</text>
+              <text x="722" y="117" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">INVITE + SDP offer</text>
             </g>
 
-            <!-- Step 2: ACM <-> 180 Ringing -->
             <g data-s="2" data-ref="isup-map">
               <path class="ve-e is-sig is-info" d="M 374 166 L 108 166" style="color:var(--info)" marker-end="url(#m0-ah)" />
               <text x="238" y="159" text-anchor="middle" font-size="11.5" class="mono">ACM (Address Complete)</text>
               <path class="ve-e is-sig is-info" d="M 858 166 L 592 166" style="color:var(--info)" marker-end="url(#m0-ah)" />
-              <text x="722" y="159" text-anchor="middle" font-size="11.5" class="mono">180 Ringing (or 183 Early)</text>
+              <text x="722" y="159" text-anchor="middle" font-size="11.5" class="mono">180 Ringing (or 183)</text>
             </g>
 
-            <!-- Step 3: ANM <-> 200 OK + ACK -->
             <g data-s="3" data-ref="isup-map">
               <path class="ve-e is-sig is-ok" d="M 374 206 L 108 206" style="color:var(--ok)" marker-end="url(#m0-ah)" />
-              <text x="238" y="199" text-anchor="middle" font-size="11.5" class="mono" font-weight="600">ANM (Answer · Bill Start)</text>
+              <text x="238" y="199" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">ANM (Answer · billing starts)</text>
               <path class="ve-e is-sig is-ok" d="M 858 202 L 592 202" style="color:var(--ok)" marker-end="url(#m0-ah)" />
-              <text x="722" y="195" text-anchor="middle" font-size="11.5" class="mono" font-weight="600">200 OK + SDP Answer</text>
+              <text x="722" y="195" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">200 OK + SDP answer</text>
               <path class="ve-e is-sig is-ok" d="M 586 222 L 852 222" style="color:var(--ok)" marker-end="url(#m0-ah)" />
-              <text x="722" y="217" text-anchor="middle" font-size="10.5" class="mono">ACK (Confirm Dialog)</text>
+              <text x="722" y="217" text-anchor="middle" font-size="10.5" class="mono">ACK (confirm dialog)</text>
             </g>
 
-            <!-- Step 4: Dedicated DS0 Circuit vs RTP 20ms Packets -->
             <g data-s="4" data-ref="isup-map ptime">
               <rect x="116" y="242" width="244" height="30" rx="4" fill="var(--ok-dim)" stroke="var(--ok)" stroke-width="1.5" />
-              <text x="238" y="261" text-anchor="middle" font-size="11" class="mono" font-weight="600">Dedicated 64 kbps DS0 Slot</text>
+              <text x="238" y="261" text-anchor="middle" font-size="11" class="mono" font-weight="500">Dedicated 64 kbps DS0 slot</text>
 
               <path class="ve-e is-ok" data-flow="ve-dot-rtp" data-every="480" d="M 588 257 L 852 257" style="color:var(--ok)" marker-end="url(#m0-ah)" marker-start="url(#m0-ah)" />
-              <text x="722" y="248" text-anchor="middle" font-size="11" class="mono" font-weight="600">RTP UDP · 50 pkt/s (20 ms)</text>
+              <text x="722" y="248" text-anchor="middle" font-size="11" class="mono" font-weight="500">RTP/UDP · 50 pkt/s (20 ms)</text>
             </g>
 
-            <!-- Step 5: REL / RLC <-> BYE / 200 OK -->
             <g data-s="5" data-ref="isup-map">
               <path class="ve-e is-sig is-risk" d="M 102 300 L 368 300" style="color:var(--risk)" marker-end="url(#m0-ah)" />
-              <text x="238" y="293" text-anchor="middle" font-size="11" class="mono">REL (Release · Q.850 Cause 16)</text>
+              <text x="238" y="293" text-anchor="middle" font-size="11" class="mono">REL (Release · Q.850 cause 16)</text>
               <path class="ve-e is-sig" d="M 374 326 L 108 326" style="color:var(--border-bright)" marker-end="url(#m0-ah)" />
               <text x="238" y="320" text-anchor="middle" font-size="11" class="mono dim">RLC (Release Complete)</text>
 
               <path class="ve-e is-sig is-risk" d="M 586 300 L 852 300" style="color:var(--risk)" marker-end="url(#m0-ah)" />
               <text x="722" y="293" text-anchor="middle" font-size="11" class="mono">BYE (Reason: Q.850;cause=16)</text>
               <path class="ve-e is-sig" d="M 858 326 L 592 326" style="color:var(--border-bright)" marker-end="url(#m0-ah)" />
-              <text x="722" y="320" text-anchor="middle" font-size="11" class="mono dim">200 OK (Dialog Closed)</text>
+              <text x="722" y="320" text-anchor="middle" font-size="11" class="mono dim">200 OK (dialog closed)</text>
             </g>
 
             <g class="ve-dots"></g>
@@ -167,11 +154,11 @@
 
         <div class="ve-player">
           <ol class="ve-cap">
-            <li><strong>Step 1 · Seize &amp; Invite</strong> SS7 sends <code>IAM</code> (Initial Address Message) to reserve a trunk channel; SIP sends <code>INVITE</code> carrying dialed destination and SDP media capabilities.</li>
-            <li><strong>Step 2 · Alerting</strong> SS7 replies <code>ACM</code> (Address Complete) once routing succeeds and the remote phone rings; SIP sends provisional <code>180 Ringing</code> (or <code>183</code> for carrier audio).</li>
-            <li><strong>Step 3 · Answer &amp; Billing</strong> Callee picks up: SS7 sends <code>ANM</code> (Answer) and starts the billing clock; SIP sends <code>200 OK</code> plus an end-to-end <code>ACK</code>.</li>
-            <li><strong>Step 4 · Voice Transport</strong> PSTN holds a fixed 64&nbsp;kbps DS0 circuit even during silence; VoIP chops speech into numbered 20&nbsp;ms RTP/UDP packets sharing an IP link.</li>
-            <li><strong>Step 5 · Teardown</strong> Caller hangs up: SS7 sends <code>REL</code> with an ITU-T Q.850 cause code (e.g., 16 Normal Clearing) confirmed by <code>RLC</code>; SIP sends <code>BYE</code> confirmed by <code>200 OK</code>.</li>
+            <li><strong>Step 1 · Seize and invite</strong> SS7 <code>IAM</code> reserves a trunk; SIP <code>INVITE</code> carries the target and SDP offer.</li>
+            <li><strong>Step 2 · Alerting</strong> SS7 <code>ACM</code> signals ringing; SIP sends <code>180 Ringing</code> (or <code>183</code> for early media).</li>
+            <li><strong>Step 3 · Answer and billing</strong> SS7 <code>ANM</code> starts billing; SIP sends <code>200 OK</code> plus end-to-end <code>ACK</code>.</li>
+            <li><strong>Step 4 · Voice transport</strong> PSTN holds a 64&nbsp;kbps DS0 slot; VoIP sends 20&nbsp;ms RTP/UDP packets over shared IP.</li>
+            <li><strong>Step 5 · Teardown</strong> SS7 <code>REL</code> (Q.850 cause 16) + <code>RLC</code> match SIP <code>BYE</code> + <code>200 OK</code>.</li>
           </ol>
           <div class="ve-controls">
             <button class="btn" type="button" data-go="-1">&larr; Prev</button>
@@ -185,69 +172,67 @@
       <figcaption>
         <span class="fig-n"></span>
         <span>
-          <span class="term" data-ref="isup-map">RFC 3398</span> maps every SS7 ISUP state directly into SIP so carrier gateways bridge PSTN trunks and IP PBXs without inventing new call phases.
+          <span class="term" data-ref="isup-map">RFC 3398</span> maps SS7 ISUP phases 1:1 to SIP across PSTN gateways
         </span>
       </figcaption>
     </figure>
 
-    <!-- SECTION 1: NYQUIST, G.711 PCM, AND PACKETIZATION OVERHEAD -->
     <section id="nyquist-pcm" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">01 · Voice Physics</span>
-        <h2>Human speech fits in 3,400&nbsp;Hz, so PSTN fixed sampling at 8,000&nbsp;Hz — and 20&nbsp;ms packets pay a 40-byte header tax</h2>
+        <span class="sec-label">01 · Voice physics</span>
+        <h2>Speech fits in 3,400&nbsp;Hz, so PSTN fixed sampling at 8,000&nbsp;Hz</h2>
       </div>
 
       <div class="reading-grid">
         <div class="prose">
           <p>
-            Think of circuit switching as reserving an entire private train track between two cities for the full duration of a conversation, even when nobody is speaking. Packet switching chops speech into numbered <strong>20&nbsp;ms postcards</strong> (RTP inside UDP inside IP) that share a public highway with every other flow.
+            Circuit switching reserves 64&nbsp;kbps for the full call, even in silence. Packet switching sends <strong>20&nbsp;ms RTP/UDP frames</strong> over shared IP.
           </p>
           <p>
-            Intelligible human speech concentrates between <code>300&nbsp;Hz</code> and <code>3,400&nbsp;Hz</code>. By the Nyquist–Shannon sampling theorem, you must sample strictly faster than twice the highest frequency (<code>&gt; 6,800&nbsp;Hz</code>). Leaving room for analog anti-aliasing filter roll-off gave telephony its universal clock: <strong>8,000 samples per second</strong>.
+            Speech spans <code>300–3,400&nbsp;Hz</code>. Nyquist requires sampling above <code>6,800&nbsp;Hz</code>; filter roll-off set the global clock at <strong>8,000&nbsp;Hz</strong>.
           </p>
           <p>
-            Multiply <code>8,000&nbsp;Hz &times; 8&nbsp;bits</code> per companded PCM sample (ITU-T G.711) and you get <strong>64,000&nbsp;bps (64&nbsp;kbps)</strong> — one DS0 channel, or <code>8&nbsp;bytes</code> of audio every millisecond. Put that stream on IP with a <span class="term" data-ref="ptime">20&nbsp;ms packetization time (ptime)</span> and each packet carries <code>160&nbsp;bytes</code> of voice behind a fixed <span class="term" data-ref="overhead">40-byte IPv4 + UDP + RTP header</span>:
+            At 8&nbsp;bits/sample (ITU-T G.711), one DS0 channel is <strong>64&nbsp;kbps</strong> (<code>8&nbsp;B/ms</code>). Each packet adds a fixed <span class="term" data-ref="overhead">40-byte IPv4 + UDP + RTP header</span> to the <span class="term" data-ref="ptime">ptime</span> payload:
           </p>
           <ul>
-            <li><strong>At 20&nbsp;ms ptime:</strong> <code>50&nbsp;pps &times; (160&nbsp;B voice + 40&nbsp;B header) = 10,000&nbsp;B/s = 80&nbsp;kbps</code> L3 wire rate (<strong>20.0%</strong> header overhead).</li>
-            <li><strong>At 10&nbsp;ms ptime:</strong> Cutting delay by 10&nbsp;ms halves payload to <code>80&nbsp;B</code> while keeping headers fixed at <code>40&nbsp;B</code>: <code>100&nbsp;pps &times; 120&nbsp;B = 96&nbsp;kbps</code> (<strong>33.3%</strong> header overhead).</li>
-            <li><strong>At 40&nbsp;ms ptime:</strong> Overhead falls to <strong>11.1%</strong> (<code>72&nbsp;kbps</code>), but every lost UDP packet erases a noticeable 40&nbsp;ms chunk of speech and adds 20&nbsp;ms of framing delay.</li>
+            <li><strong>20&nbsp;ms:</strong> <code>50&nbsp;pps &times; (160&nbsp;B + 40&nbsp;B) = 80&nbsp;kbps</code> L3 (<strong>20.0%</strong> overhead).</li>
+            <li><strong>10&nbsp;ms:</strong> <code>100&nbsp;pps &times; (80&nbsp;B + 40&nbsp;B) = 96&nbsp;kbps</code> L3 (<strong>33.3%</strong> overhead).</li>
+            <li><strong>40&nbsp;ms:</strong> <code>72&nbsp;kbps</code> (<strong>11.1%</strong> overhead), but each lost packet drops 40&nbsp;ms of speech and adds 20&nbsp;ms delay.</li>
           </ul>
         </div>
         <aside class="margin-note">
-          <span class="mn-title">Why &mu;-law &amp; A-law Companding?</span>
-          Linear 8-bit PCM sounds hissy on quiet syllables. G.711 applies a logarithmic curve — <code>&mu;-law</code> (PCMU, PT 0) in North America and Japan, <code>A-law</code> (PCMA, PT 8) in Europe and most of the world — packing roughly 13–14 bits of quiet-voice dynamic range into 8 bits per sample.
+          <span class="mn-title">Why &mu;-law and A-law companding</span>
+          Linear 8-bit PCM distorts quiet speech. G.711 logarithmic curves — <code>&mu;-law</code> (PCMU, PT 0) in North America/Japan, <code>A-law</code> (PCMA, PT 8) elsewhere — pack ~13–14 bits of range into 8 bits.
         </aside>
       </div>
     </section>
 
-    <!-- SECTION 2: FXS VS FXO ANALOG COPPER LOOPS -->
     <section id="fxs-fxo" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">02 · Analog Edge Hardware</span>
-        <h2>FXS supplies &minus;48&nbsp;V battery and 90&nbsp;V ring voltage; FXO draws loop current</h2>
+        <span class="sec-label">02 · Analog hardware</span>
+        <h2>FXS supplies &minus;48&nbsp;V battery and 90&nbsp;V ring voltage; FXO draws current</h2>
       </div>
 
       <div class="reading-grid">
         <div class="prose">
           <p>
-            Before voice ever hits Ethernet, analog phones and legacy copper lines cross an Analog Telephone Adapter (ATA) or PSTN gateway. Both sides use the same two-wire RJ11 plug, yet <span class="term" data-ref="fxs-fxo">FXS and FXO ports are electrical opposites</span>.
+            Analog phones and PSTN lines meet an ATA over two-wire RJ11 plugs, where <span class="term" data-ref="fxs-fxo">FXS and FXO are electrical opposites</span>.
           </p>
           <p>
-            <strong>FXS (Foreign Exchange Subscriber)</strong> acts like the wall jack from the telephone company: it supplies <code>-48&nbsp;V DC</code> on-hook battery (keeps phones alive during power blackouts), plays dial tone, and injects roughly <code>90&nbsp;V AC</code> (20&nbsp;Hz) to ring the bell. <strong>FXO (Foreign Exchange Office)</strong> acts like a telephone handset: it detects ring voltage, closes the DC circuit when going off-hook to draw ~25&nbsp;mA loop current, and sends dialed digits.
+            <strong>FXS</strong> (wall jack) supplies <code>-48&nbsp;V DC</code> battery, dial tone, and <code>~90&nbsp;V AC</code> (20&nbsp;Hz) ring voltage. <strong>FXO</strong> (handset) detects ringing, closes the loop off-hook (~25&nbsp;mA), and dials digits.
           </p>
         </div>
         <aside class="margin-note">
-          <span class="mn-title">Rule of Thumb on Site</span>
-          Plug a <strong>phone</strong> into an <strong>FXS</strong> port (wall jack). Plug a <strong>PSTN wall line</strong> into an <strong>FXO</strong> port (gateway trunk). Never wire FXO&ndash;FXO (zero power, dead line) or FXS&ndash;FXS (two power sources fighting, risking blown line cards).
+          <span class="mn-title">Wiring rule</span>
+          Phone &rarr; <strong>FXS</strong>; PSTN wall line &rarr; <strong>FXO</strong>. FXO&ndash;FXO stays dead (no power); FXS&ndash;FXS collides live voltages and risks blowing line cards.
         </aside>
       </div>
 
       <figure class="ve-figure" aria-label="Electrical signaling loop between an FXS port and an FXO telephone">
         <div class="ve-frame">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">Analog Copper Loop: FXS power source vs FXO loop sink</span>
-            <span class="ve-frame-meta">Hover FXS / FXO elements · DC loop polarity determines hook state</span>
+            <span class="ve-frame-title">Analog copper loop: FXS power source vs FXO load</span>
+            <span class="ve-frame-meta">Hover FXS / FXO · DC loop state signals off-hook</span>
           </div>
           <div class="ve-stage">
             <svg viewBox="0 0 960 250" role="img" aria-label="Diagram showing FXS port supplying -48V DC battery, dial tone, and 90V AC ring over Tip and Ring copper wires to an FXO phone that closes the loop to draw 25 mA current">
@@ -257,45 +242,41 @@
                 </marker>
               </defs>
 
-              <!-- FXS Node -->
               <g class="ve-n is-key" data-ref="fxs-fxo">
                 <rect class="box" x="24" y="28" width="248" height="132" rx="6" />
-                <text x="148" y="54" text-anchor="middle" font-size="14" font-weight="600">FXS Port (Wall Jack / ATA)</text>
-                <text x="148" y="74" text-anchor="middle" font-size="11.5" class="mono" fill="var(--accent)">SUPPLIES POWER + SIGNALS</text>
+                <text x="148" y="54" text-anchor="middle" font-size="14" font-weight="500">FXS port (wall jack / ATA)</text>
+                <text x="148" y="74" text-anchor="middle" font-size="11.5" class="mono" fill="var(--accent)">Supplies power and signals</text>
                 <text x="42" y="100" font-size="11.5" class="mono">• -48 V DC battery (on-hook)</text>
                 <text x="42" y="120" font-size="11.5" class="mono">• ~90 V AC 20 Hz ring burst</text>
-                <text x="42" y="140" font-size="11.5" class="mono">• Dial tone + loop sensing</text>
+                <text x="42" y="140" font-size="11.5" class="mono">• Dial tone and loop sensing</text>
               </g>
 
-              <!-- Copper Pair -->
               <g data-ref="fxs-fxo">
                 <path class="ve-e is-hot" d="M 272 68 L 580 68" style="color:var(--accent)" marker-end="url(#m0-ah2)" />
-                <text x="426" y="57" text-anchor="middle" font-size="11.5" class="mono" font-weight="600">Tip (0 V ref) / Ring (-48 V DC or 90 V AC)</text>
+                <text x="426" y="57" text-anchor="middle" font-size="11.5" class="mono" font-weight="500">Tip (0 V ref) / Ring (-48 V DC or 90 V AC)</text>
 
                 <path class="ve-e is-ok" d="M 580 122 L 272 122" style="color:var(--ok)" marker-end="url(#m0-ah2)" />
-                <text x="426" y="112" text-anchor="middle" font-size="11.5" class="mono">Off-hook closes circuit (~25 mA DC loop)</text>
-                <text x="426" y="142" text-anchor="middle" font-size="11" class="mono dim">Voice rides as +/-1 V AC on top of DC loop</text>
+                <text x="426" y="112" text-anchor="middle" font-size="11.5" class="mono">Off-hook closes loop (~25 mA DC)</text>
+                <text x="426" y="142" text-anchor="middle" font-size="11" class="mono dim">Voice rides as +/-1 V AC on DC loop</text>
               </g>
 
-              <!-- FXO Node -->
               <g class="ve-n is-ok" data-ref="fxs-fxo">
                 <rect class="box" x="580" y="28" width="356" height="132" rx="6" />
-                <text x="758" y="54" text-anchor="middle" font-size="14" font-weight="600">FXO Port (Desk Phone / Gateway Trunk)</text>
-                <text x="758" y="74" text-anchor="middle" font-size="11.5" class="mono" fill="var(--ok)">DRAWS LOOP CURRENT (PASSIVE LOAD)</text>
-                <text x="598" y="100" font-size="11.5" class="mono">• On-hook: open switch (0 mA, detects ring)</text>
-                <text x="598" y="120" font-size="11.5" class="mono">• Off-hook: ~600 Ohm load, requests dial tone</text>
-                <text x="598" y="140" font-size="11.5" class="mono">• Sends DTMF digits &amp; analog voice</text>
+                <text x="758" y="54" text-anchor="middle" font-size="14" font-weight="500">FXO port (phone / gateway trunk)</text>
+                <text x="758" y="74" text-anchor="middle" font-size="11.5" class="mono" fill="var(--ok)">Draws loop current (passive load)</text>
+                <text x="598" y="100" font-size="11.5" class="mono">• On-hook: open switch (0 mA, senses ring)</text>
+                <text x="598" y="120" font-size="11.5" class="mono">• Off-hook: ~600 Ohm load, gets dial tone</text>
+                <text x="598" y="140" font-size="11.5" class="mono">• Sends DTMF digits and analog voice</text>
               </g>
 
-              <!-- Wiring Fault Strip -->
               <g data-ref="fxs-fxo">
                 <rect x="24" y="182" width="444" height="48" rx="5" fill="var(--warn-dim)" stroke="var(--warn)" stroke-width="1.2" />
-                <text x="40" y="203" font-size="11.5" class="mono" font-weight="600">▲ FAULT: Phone plugged into FXO (FXO &harr; FXO)</text>
-                <text x="40" y="220" font-size="11" class="mono dim">Neither side supplies -48 V DC or dial tone &rarr; dead line.</text>
+                <text x="40" y="203" font-size="11.5" class="mono" font-weight="500">▲ Fault: phone plugged into FXO (FXO &harr; FXO)</text>
+                <text x="40" y="220" font-size="11" class="mono dim">No -48 V DC or dial tone &rarr; dead line</text>
 
                 <rect x="492" y="182" width="444" height="48" rx="5" fill="var(--risk-dim)" stroke="var(--risk)" stroke-width="1.2" />
-                <text x="508" y="203" font-size="11.5" class="mono" font-weight="600">✕ FAULT: Wall jack into FXS (FXS &harr; FXS)</text>
-                <text x="508" y="220" font-size="11" class="mono dim">Two -48 V / 90 V AC sources fight &rarr; blown SLIC line card.</text>
+                <text x="508" y="203" font-size="11.5" class="mono" font-weight="500">✕ Fault: wall jack into FXS (FXS &harr; FXS)</text>
+                <text x="508" y="220" font-size="11" class="mono dim">Two -48 V / 90 V AC sources fight &rarr; blown SLIC card</text>
               </g>
             </svg>
           </div>
@@ -303,38 +284,35 @@
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            An <span class="term" data-ref="fxs-fxo">FXS port</span> always connects to an <span class="term" data-ref="fxs-fxo">FXO port</span>; matching pairs either starve the loop of voltage or collide live power supplies.
+            Always pair <span class="term" data-ref="fxs-fxo">FXS</span> with <span class="term" data-ref="fxs-fxo">FXO</span> so one side supplies power and the other draws loop current
           </span>
         </figcaption>
       </figure>
     </section>
 
-    <!-- SECTION 3: INTERACTIVE LAB 00 -->
     <section id="lab" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">03 · Interactive Instrument</span>
-        <h2>Lab 00: Sample a voice wave, measure packet header tax, and map Q.850 causes</h2>
+        <span class="sec-label">03 · Live lab</span>
+        <h2>Lab 00: Sample a voice tone, measure header overhead, and map Q.850 causes</h2>
       </div>
 
       <div class="prose">
         <p>
-          Test Nyquist aliasing directly on a 3,200&nbsp;Hz voice tone, then shrink <code>ptime</code> from <code>20&nbsp;ms</code> to <code>10&nbsp;ms</code> and watch the fixed 40-byte IPv4/UDP/RTP header eat a third of your wire bandwidth. Complete all three checkpoints below to record your Module 00 lab pass.
+          Alias a 3,200&nbsp;Hz tone below 8&nbsp;kHz, then compare G.711 at <code>20&nbsp;ms</code> vs <code>10&nbsp;ms</code> ptime to clear all three checkpoints.
         </p>
       </div>
 
       <figure class="ve-figure" id="lab-00-root" aria-label="Interactive Voice Sampler, Packetization Overhead Ruler, and Q.850 to SIP Cause Mapper">
         <div class="ve-frame">
           <div class="ve-frame-head">
-            <span class="ve-frame-title">Voice Packetizer, Nyquist Sampler &amp; Q.850 Mapper</span>
-            <span id="lab0-badge"><span class="chip" data-st="info">Lab Challenge In Progress</span></span>
+            <span class="ve-frame-title">Voice sampler, packet overhead ruler, and Q.850 mapper</span>
+            <span id="lab0-badge"><span class="chip" data-st="info">In progress</span></span>
           </div>
 
-          <!-- SVG 1: Waveform Sampler -->
           <div class="ve-stage">
             <svg id="lab0-wave-svg" viewBox="0 0 920 205" role="img" aria-label="Interactive analog speech waveform sampled at the selected rate showing Nyquist ceiling and aliasing distortion"></svg>
           </div>
 
-          <!-- SVG 2: Proportional Byte Ruler -->
           <div class="ve-stage" style="border-top: 1px solid var(--border);">
             <svg id="lab0-ruler-svg" viewBox="0 0 920 155" role="img" aria-label="Proportional byte ruler comparing fixed 40-byte IPv4, UDP, and RTP headers against voice payload bytes">
               <g id="lab0-ruler-hdr" data-ref="overhead"></g>
@@ -343,7 +321,6 @@
             </svg>
           </div>
 
-          <!-- KPI Strip -->
           <div class="kpis" id="lab0-kpis">
             <div class="kpi">
               <span class="kpi-label">Packets / sec</span>
@@ -351,32 +328,31 @@
               <span class="kpi-sub" id="lab0-kpi-pps-sub">20 ms framing</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Voice Payload</span>
+              <span class="kpi-label">Voice payload</span>
               <span class="kpi-val" id="lab0-kpi-pay">160 B</span>
               <span class="kpi-sub" id="lab0-kpi-pay-sub">+ 40 B fixed hdr</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Header Tax</span>
+              <span class="kpi-label">Header tax</span>
               <span class="kpi-val is-accent" id="lab0-kpi-oh">20.0%</span>
               <span class="kpi-sub" id="lab0-kpi-oh-sub">IPv4+UDP+RTP</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">L3 Wire Rate</span>
+              <span class="kpi-label">L3 wire rate</span>
               <span class="kpi-val" id="lab0-kpi-wire">80.0 kbps</span>
               <span class="kpi-sub" id="lab0-kpi-wire-sub">codec 64 kbps</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">Nyquist Status</span>
+              <span class="kpi-label">Nyquist status</span>
               <span class="kpi-val" id="lab0-kpi-nyq">Aliased</span>
               <span class="kpi-sub" id="lab0-kpi-nyq-sub">f_s/2 = 2,000 Hz</span>
             </div>
           </div>
 
-          <!-- Controls Panel -->
           <div class="lab-panel">
             <div class="lab-grid">
               <div class="control-group">
-                <label>Sample Rate (Nyquist = f<sub>s</sub> / 2) <strong id="lab0-sr-out">4,000 Hz</strong></label>
+                <label>Sample rate (Nyquist = f<sub>s</sub> / 2) <strong id="lab0-sr-out">4,000 Hz</strong></label>
                 <div class="btn-row" id="lab0-sr-btns">
                   <button type="button" class="btn-toggle" data-sr="4000" aria-pressed="true">4 kHz</button>
                   <button type="button" class="btn-toggle" data-sr="8000" aria-pressed="false">8 kHz</button>
@@ -386,7 +362,7 @@
               </div>
 
               <div class="control-group">
-                <label for="lab0-tone">Voice Tone Frequency <output id="lab0-tone-out">3,200 Hz</output></label>
+                <label for="lab0-tone">Voice tone frequency <output id="lab0-tone-out">3,200 Hz</output></label>
                 <input id="lab0-tone" type="range" min="400" max="3400" step="100" value="3200" />
               </div>
 
@@ -400,34 +376,32 @@
               </div>
 
               <div class="control-group">
-                <label for="lab0-codec">Voice Codec</label>
+                <label for="lab0-codec">Voice codec</label>
                 <select id="lab0-codec">
                   <option value="g711" selected>G.711 PCMU / PCMA (64 kbps)</option>
-                  <option value="g722">G.722 Wideband (64 kbps)</option>
-                  <option value="opus">Opus Voice (32 kbps avg)</option>
-                  <option value="g729">G.729A Compressed (8 kbps)</option>
+                  <option value="g722">G.722 wideband (64 kbps)</option>
+                  <option value="opus">Opus voice (32 kbps avg)</option>
+                  <option value="g729">G.729A compressed (8 kbps)</option>
                 </select>
               </div>
             </div>
 
-            <!-- Q.850 <-> SIP Cause Code Mapper -->
             <div class="split-2" style="padding-top: 0.65rem; border-top: 1px solid var(--border);">
               <div class="control-group">
-                <label for="lab0-q850">ITU-T Q.850 &harr; SIP Cause Mapper (RFC 3398 / 3326)</label>
+                <label for="lab0-q850">ITU-T Q.850 &harr; SIP cause mapper (RFC 3398 / 3326)</label>
                 <select id="lab0-q850">
-                  <option value="16" selected>Q.850 Cause 16 — Normal Call Clearing</option>
-                  <option value="17">Q.850 Cause 17 — User Busy</option>
-                  <option value="1">Q.850 Cause 1 — Unallocated Number</option>
-                  <option value="19">Q.850 Cause 19 — No Answer from User</option>
-                  <option value="21">Q.850 Cause 21 — Call Rejected</option>
-                  <option value="34">Q.850 Cause 34 — No Circuit / Channel Available</option>
-                  <option value="41">Q.850 Cause 41 — Temporary Failure</option>
+                  <option value="16" selected>Q.850 cause 16 — Normal call clearing</option>
+                  <option value="17">Q.850 cause 17 — User busy</option>
+                  <option value="1">Q.850 cause 1 — Unallocated number</option>
+                  <option value="19">Q.850 cause 19 — No answer from user</option>
+                  <option value="21">Q.850 cause 21 — Call rejected</option>
+                  <option value="34">Q.850 cause 34 — No circuit available</option>
+                  <option value="41">Q.850 cause 41 — Temporary failure</option>
                 </select>
               </div>
               <pre id="lab0-q850-wire"><code></code></pre>
             </div>
 
-            <!-- Live Diagnosis + Challenge Progress -->
             <div class="lab-readout" id="lab0-readout"></div>
             <div class="btn-row" id="lab0-milestones" aria-label="Lab 00 verification checkpoints"></div>
           </div>
@@ -435,43 +409,42 @@
         <figcaption>
           <span class="fig-n"></span>
           <span>
-            Shrinking <span class="term" data-ref="ptime">ptime</span> reduces framing latency at the price of doubling packet rate and <span class="term" data-ref="overhead">fixed header overhead</span>; sampling below 2&times; the 3.4&nbsp;kHz voiceband folds high speech harmonics into false low tones.
+            Shorter <span class="term" data-ref="ptime">ptime</span> raises <span class="term" data-ref="overhead">header overhead</span>; sampling below twice 3.4&nbsp;kHz aliases high tones downward
           </span>
         </figcaption>
       </figure>
     </section>
 
-    <!-- SECTION 4: SOCRATIC CHECKS -->
     <section id="checks" class="section-block">
       <div class="sec-head">
-        <span class="sec-label">04 · Socratic Checks</span>
-        <h2>Verify your Module 00 mental model before moving to SIP</h2>
+        <span class="sec-label">04 · Checks</span>
+        <h2>Verify your Module 00 mental model</h2>
       </div>
       <div class="prose">
         <p>
-          Commit to an answer before checking. Wrong answers highlight the relevant mechanism above and narrow your reasoning instead of giving away the rule. Passing all three checks plus Lab 00 promotes Module 00 to <code>5/5 Mastery</code>.
+          Commit to an answer before checking. Pass all three checks and Lab 00 for <code>5/5</code>.
         </p>
       </div>
       <div data-socratic-module="m0-copper-packets"></div>
 
       <div class="callout">
-        <div><span class="chip" data-st="info">Python Stdlib Companion Lab</span></div>
+        <div><span class="chip" data-st="info">Python lab</span></div>
         <p>
-          Implement G.711 &mu;-law companding and binary RTP packet framing locally in Python 3.11+ with zero external packages: run <code>make lab-03</code> (<code>labs/03-rtp-jitter-dtmf</code>).
+          Run <code>make lab-03</code> (<code>labs/03-rtp-jitter-dtmf</code>) for G.711 &mu;-law and binary RTP framing.
         </p>
       </div>
     </section>
 
     <nav class="module-pager" aria-label="Module navigation">
-      <a class="btn" href="../index.html">&larr; Curriculum Overview</a>
-      <a class="btn-primary" href="./01-sip-signaling.html">Module 01: SIP Signaling &amp; FSM &rarr;</a>
+      <a class="btn" href="../index.html">&larr; Overview</a>
+      <a class="btn-primary" href="./01-sip-signaling.html">Module 01: SIP signaling &rarr;</a>
     </nav>
   </main>
 
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <span>Module 00 · From Copper Wires to Packets · ITU-T G.711 / Q.850 / RFC 3398</span>
-      <span><a href="../tutor.html">Socratic Workbench</a> · <a href="./01-sip-signaling.html">Next Module &rarr;</a></span>
+      <span>Module 00 · Copper to packets · ITU-T G.711, Q.850, RFC 3398</span>
+      <span><a href="../tutor.html">Tutor</a> · <a href="./01-sip-signaling.html">Next module &rarr;</a></span>
     </div>
   </footer>
 
