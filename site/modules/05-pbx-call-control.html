@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Module 05 — PBX Call Control · Telephony to SIP PBX</title>
+  <meta name="description" content="Master 183 Early Media and PRACK, RFC 6337 Hold with Music on Hold, Blind and Attended REFER transfers via B2BUA bridge swaps, IVR/ACD queues, and mix-minus audio conferencing." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/ve-paper.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark" aria-hidden="true">SIP</span>
+        <span>Telephony to SIP PBX</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-sub">Module 05</span>
+      </a>
+      <nav class="header-nav" aria-label="Primary navigation">
+        <a class="nav-link" href="../index.html">Overview</a>
+        <a class="nav-link" href="../tutor.html">Socratic Workbench</a>
+        <a class="skill-pill" href="../tutor.html">
+          <span class="skill-pill-dot" aria-hidden="true"></span>
+          <span data-skill-pill>Mastery 0% (0/8)</span>
+        </a>
+        <button class="btn-ghost" type="button" data-theme-toggle aria-pressed="false">Dark Ink</button>
+      </nav>
+    </div>
+  </header>
+
+  <nav class="ve-toc" aria-label="Module 05 sections">
+    <div class="ve-toc-inner">
+      <div class="ve-toc-links">
+        <a href="#the-wall">The Wall</a>
+        <a href="#hold-early-media">Early Media &amp; Hold</a>
+        <a href="#transfers">Blind &amp; Attended REFER</a>
+        <a href="#ivr-conference">IVR &amp; Mix-Minus</a>
+        <a href="#lab-05">Call-Control Player</a>
+        <a href="#socratic-check">Socratic Check</a>
+      </div>
+      <span class="pos">1 / 6</span>
+    </div>
+  </nav>
+
+  <main class="page-shell">
+    <!-- FIRST VIEWPORT = THE ANSWER -->
+    <header id="the-wall">
+      <div class="eyebrow">Act III · Module 05 · PBX Call Control</div>
+      <h1>Hold, transfer, and conferencing all rewire the <span class="num">media bridge</span> without dropping <span class="num">live legs</span>.</h1>
+      <p class="lead">
+        Connecting Alice to Bob is only twenty percent of a PBX. The moment users press <b>Hold</b>, execute a <b>Blind or Attended Transfer</b>, hear carrier <b>183 Early Media</b>, or join a <b>3-party conference</b>, a B2BUA manipulates SDP direction attributes, splices anchored RTP slots, and runs <b>mix-minus</b> subtraction so callers never hear their own voice howl back.
+      </p>
+      <div class="meta-line">
+        <span>RFC 3262 (PRACK)</span>
+        <span>RFC 3960 (Early Media)</span>
+        <span>RFC 3515 &amp; 3891 (REFER / Replaces)</span>
+        <span>RFC 6337 (SDP Hold)</span>
+        <span>Python Lab: <code>make lab-05</code></span>
+      </div>
+    </header>
+
+    <!-- SECTION 1: EARLY MEDIA & HOLD + MOH -->
+    <section id="hold-early-media" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Media Control</span>
+        <h2>Hold sends a=sendonly on Leg A so the B2BUA can inject Music on Hold on Leg B</h2>
+      </div>
+
+      <div class="reading-grid">
+        <div class="prose">
+          <p>
+            Before a call even connects, carriers often send <strong>183 Session Progress</strong> with an SDP body (RFC&nbsp;3960) to play custom ringback tones or network announcements prior to <code>200 OK</code>. Because <code>183</code> is a provisional response over unreliable UDP, endpoints use <strong>PRACK</strong> (Provisional Response Acknowledgement, RFC&nbsp;3262) keyed by <code>RSeq</code> / <code>RAck</code> so the early SDP answer is never lost. Carriers strictly limit early media to short downstream announcements: billing starts only on <code>200 OK</code> (ISUP Answer Message), so open two-way early media would enable free toll-bypass calls.
+          </p>
+          <p>
+            Once answered, pressing <strong>Hold</strong> on a modern phone (RFC&nbsp;6337) sends a mid-dialog <code>re-INVITE</code> carrying <span class="term" data-ref="hold-sdp">a=sendonly</span> (or <code>a=inactive</code>) instead of the obsolete RFC&nbsp;2543 <code>c=IN IP4 0.0.0.0</code> hack that killed RTCP keepalives. The B2BUA answers <code>200 OK</code> with <code>a=recvonly</code> to Alice, unbridges Leg&nbsp;A from Leg&nbsp;B, and patches a local <span class="term" data-ref="moh">Music on Hold (MoH)</span> RTP stream straight into Bob's active Leg&nbsp;B.
+          </p>
+        </div>
+        <aside class="margin-note">
+          <span class="mn-title">Why Not c=0.0.0.0?</span>
+          Legacy phones put <code>c=IN IP4 0.0.0.0</code> in SDP to pause media, which stopped both RTP and RTCP packets and caused NAT pinholes and RTP watchdogs to kill held calls. RFC&nbsp;6337 keeps the real IP/port in <code>c=</code> and toggles only <code>a=sendonly</code> / <code>a=recvonly</code>.
+        </aside>
+      </div>
+
+      <!-- FIGURE 1: HOLD + MOH MECHANISM -->
+      <figure class="ve-figure">
+        <div class="ve-frame">
+          <div class="ve-frame-head">
+            <span class="ve-frame-title">B2BUA Call Hold (RFC 6337) &amp; local Music on Hold injection</span>
+            <span class="ve-frame-meta">Leg A paused (sendonly/recvonly) · Leg B stays sendrecv receiving MoH RTP</span>
+          </div>
+          <div class="ve-stage">
+            <svg viewBox="0 0 940 300" role="img" aria-label="Diagram of SIP Hold showing Alice sending re-INVITE with a=sendonly to the B2BUA, the B2BUA replying a=recvonly, unbridging Leg A, and streaming Music on Hold RTP to Bob on Leg B">
+              <defs>
+                <marker id="m5-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
+                </marker>
+              </defs>
+
+              <rect class="ve-bnd" x="14" y="16" width="212" height="268" rx="6" />
+              <text class="ve-bnd-t" x="26" y="36">Alice (Initiates Hold)</text>
+
+              <rect class="ve-bnd" x="250" y="16" width="440" height="268" rx="6" />
+              <text class="ve-bnd-t" x="264" y="36">B2BUA PBX + Media Bridge</text>
+
+              <rect class="ve-bnd" x="714" y="16" width="212" height="268" rx="6" />
+              <text class="ve-bnd-t" x="726" y="36">Bob (Held Party)</text>
+
+              <!-- Alice -->
+              <g class="ve-n" data-ref="hold-sdp">
+                <rect class="box" x="34" y="64" width="172" height="82" rx="6" />
+                <text x="120" y="92" text-anchor="middle" font-size="14" font-weight="600">Alice · Leg A</text>
+                <text x="120" y="112" text-anchor="middle" font-size="11" class="mono">re-INVITE (a=sendonly)</text>
+                <text x="120" y="131" text-anchor="middle" font-size="10.5" class="mono dim">RTCP stays alive</text>
+              </g>
+
+              <!-- B2BUA Signaling -->
+              <g class="ve-n is-key" data-ref="hold-sdp">
+                <rect class="box" x="276" y="56" width="388" height="68" rx="6" />
+                <text x="470" y="83" text-anchor="middle" font-size="13.5" font-weight="600">B2BUA Signaling Controller</text>
+                <text x="470" y="103" text-anchor="middle" font-size="11" class="mono dim">Answers 200 OK (a=recvonly) to Alice · Switches Bridge Slot</text>
+              </g>
+
+              <!-- Signaling Arrows -->
+              <path class="ve-e is-sig is-hot" data-ref="hold-sdp" d="M 206 86 L 272 86" style="color:var(--accent)" marker-end="url(#m5-ah)" />
+              <text x="239" y="77" text-anchor="middle" font-size="10" class="mono">sendonly</text>
+              <path class="ve-e is-sig is-info" data-ref="hold-sdp" d="M 276 106 L 210 106" style="color:var(--info)" marker-end="url(#m5-ah)" />
+              <text x="242" y="121" text-anchor="middle" font-size="10" class="mono">200 recvonly</text>
+
+              <!-- Media Bridge & MoH Generator -->
+              <g class="ve-n is-dashed" data-ref="hold-sdp">
+                <rect class="box" x="276" y="164" width="144" height="72" rx="6" />
+                <text x="348" y="192" text-anchor="middle" font-size="12.5" font-weight="600">Leg A Slot</text>
+                <text x="348" y="211" text-anchor="middle" font-size="10.5" class="mono dim">Unbridged (Paused)</text>
+                <text x="348" y="226" text-anchor="middle" font-size="10" class="mono dim">No audio to Bob</text>
+              </g>
+
+              <g class="ve-n is-ok" data-ref="moh">
+                <rect class="box" x="452" y="164" width="212" height="72" rx="6" />
+                <text x="558" y="191" text-anchor="middle" font-size="13" font-weight="600">Local MoH Streamer</text>
+                <text x="558" y="210" text-anchor="middle" font-size="10.5" class="mono">PCM WAV &rarr; G.711 RTP</text>
+                <text x="558" y="227" text-anchor="middle" font-size="10" class="mono dim">Injected into Leg B (:30002)</text>
+              </g>
+
+              <!-- Unbridged X -->
+              <line x1="426" y1="194" x2="444" y2="212" stroke="var(--risk)" stroke-width="2.2" />
+              <line x1="444" y1="194" x2="426" y2="212" stroke="var(--risk)" stroke-width="2.2" />
+
+              <!-- Bob -->
+              <g class="ve-n is-ok" data-ref="moh">
+                <rect class="box" x="734" y="156" width="172" height="86" rx="6" />
+                <text x="820" y="185" text-anchor="middle" font-size="14" font-weight="600">Bob · Leg B</text>
+                <text x="820" y="205" text-anchor="middle" font-size="11" class="mono">a=sendrecv (Active)</text>
+                <text x="820" y="224" text-anchor="middle" font-size="10.5" class="mono dim">Hears Music on Hold</text>
+              </g>
+
+              <!-- Active MoH Flow -->
+              <path class="ve-e is-ok" data-ref="moh" data-flow="ve-dot-rtp" data-every="520"
+                    d="M 664 200 L 730 200" style="color:var(--ok)" marker-end="url(#m5-ah)" />
+              <text x="698" y="189" text-anchor="middle" font-size="10.5" class="mono">MoH RTP</text>
+
+              <!-- Control link -->
+              <path class="ve-e is-sig" data-ref="moh" d="M 558 124 L 558 160" style="color:var(--border-bright)" marker-end="url(#m5-ah)" />
+
+              <g class="ve-dots"></g>
+            </svg>
+          </div>
+          <div class="lab-panel">
+            <div class="split-2">
+              <pre><code>// Alice -&gt; B2BUA (Mid-dialog re-INVITE)
+INVITE sip:pbx@203.0.113.10:5060 SIP/2.0
+CSeq: 2 INVITE
+c=IN IP4 10.0.1.15
+m=audio 16400 RTP/AVP 0 101
+<span class="hdr-line" data-ref="hold-sdp">a=sendonly   // RFC 6337 Hold (NOT c=0.0.0.0)</span></code></pre>
+              <pre><code>// B2BUA -&gt; Alice (200 OK) &amp; Bridge Action
+SIP/2.0 200 OK
+c=IN IP4 203.0.113.10
+m=audio 30000 RTP/AVP 0 101
+<span class="hdr-line" data-ref="hold-sdp">a=recvonly</span>
+<span class="hdr-line" data-ref="moh">// Bridge: Detach Leg A; attach moh_loop.wav -&gt; Leg B</span></code></pre>
+            </div>
+          </div>
+        </div>
+        <figcaption>
+          <span class="fig-n"></span>
+          <span>
+            Alice sends <span class="term" data-ref="hold-sdp">a=sendonly</span> on Leg&nbsp;A. Because Bob sits on an independent dialog, the B2BUA never hangs up on him — it simply disconnects Leg&nbsp;A from the bridge and feeds local <span class="term" data-ref="moh">Music on Hold</span> into Leg&nbsp;B.
+          </span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- SECTION 2: BLIND & ATTENDED TRANSFERS -->
+    <section id="transfers" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Call Transfers</span>
+        <h2>An attended transfer does not redial Bob or Charlie; it splices Leg B1 straight to Leg B2</h2>
+      </div>
+
+      <div class="reading-grid">
+        <div class="prose">
+          <p>
+            In a <strong>Blind Transfer</strong> (RFC&nbsp;3515), Alice sends <code>REFER</code> carrying <code>Refer-To: &lt;sip:charlie@pbx.local&gt;</code>. The B2BUA replies <code>202 Accepted</code>, keeps Bob's Leg&nbsp;B alive, originates a fresh <strong>Leg&nbsp;C</strong> to Charlie, and streams implicit-subscription <code>NOTIFY</code> messages carrying <code>message/sipfrag</code> (<code>100 Trying</code>, <code>180 Ringing</code>, <code>200 OK</code>) back to Alice so her phone knows whether Charlie answered before hanging up Leg&nbsp;A.
+          </p>
+          <p>
+            In an <strong>Attended (Consultative) Transfer</strong> (RFC&nbsp;3515 + RFC&nbsp;3891), Alice first places Bob on hold (Call&nbsp;1: <code>Leg A1 &harr;</code> <span class="term" data-ref="leg-b1">Leg B1</span>) and calls Charlie on a second line to ask if he can take the call (Call&nbsp;2: <code>Leg A2 &harr;</code> <span class="term" data-ref="leg-b2">Leg B2</span>). When Alice presses <em>Complete Transfer</em>, her phone sends <code>REFER</code> with <code>Refer-To: &lt;sip:charlie@pbx?Replaces=cid-A2...&gt;</code>. Because both Bob and Charlie already have active anchored RTP channels on the PBX, the B2BUA executes an atomic <span class="term" data-ref="bridge-swap">Bridge Swap</span>: it unholds Bob, cross-connects <code>Leg B1 &harr; Leg B2</code> directly, and sends <code>BYE</code> to both of Alice's legs (<code>A1</code> and <code>A2</code>).
+          </p>
+        </div>
+        <aside class="margin-note">
+          <span class="mn-title">Zero New INVITEs Needed</span>
+          Bob and Charlie never hear a ring or lose media setup during a B2BUA bridge swap. The PBX only sends a <code>re-INVITE</code> if Bob and Charlie negotiated incompatible codecs or need Caller-ID display updates (<code>P-Asserted-Identity</code> / <code>UPDATE</code>).
+        </aside>
+      </div>
+
+      <figure class="ve-figure">
+        <div class="ve-frame">
+          <div class="ve-frame-head">
+            <span class="ve-frame-title">Attended Transfer Bridge Swap (REFER + Replaces, RFC 3891)</span>
+            <span class="ve-frame-meta">Before: A1&harr;B1 (held) + A2&harr;B2 &rarr; After: B1&harr;B2 bridged, A1 &amp; A2 BYE</span>
+          </div>
+          <div class="ve-stage">
+            <svg viewBox="0 0 940 278" role="img" aria-label="Diagram of an Attended Transfer showing Leg A1 and Leg A2 torn down with BYE while the B2BUA media bridge splices Leg B1 (Bob) directly onto Leg B2 (Charlie)">
+              <defs>
+                <marker id="m5-t-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
+                </marker>
+              </defs>
+
+              <rect class="ve-bnd" x="14" y="16" width="210" height="246" rx="6" />
+              <text class="ve-bnd-t" x="26" y="36">Transferor (Alice)</text>
+
+              <rect class="ve-bnd" x="248" y="16" width="424" height="246" rx="6" />
+              <text class="ve-bnd-t" x="262" y="36">B2BUA Atomic Bridge Swap</text>
+
+              <rect class="ve-bnd" x="696" y="16" width="230" height="246" rx="6" />
+              <text class="ve-bnd-t" x="710" y="36">Surviving Callers</text>
+
+              <!-- Alice legs exiting -->
+              <g class="ve-n is-dashed">
+                <rect class="box" x="34" y="62" width="170" height="156" rx="6" />
+                <text x="119" y="102" text-anchor="middle" font-size="14" font-weight="600">Alice (1001)</text>
+                <text x="119" y="124" text-anchor="middle" font-size="11" class="mono">REFER ?Replaces=A2</text>
+                <text x="119" y="148" text-anchor="middle" font-size="10.5" class="mono dim">Leg A1 &rarr; BYE</text>
+                <text x="119" y="168" text-anchor="middle" font-size="10.5" class="mono dim">Leg A2 &rarr; BYE</text>
+                <text x="119" y="194" text-anchor="middle" font-size="10.5" class="mono" fill="var(--text-dim)">Exits call cleanly</text>
+              </g>
+
+              <!-- Bridge box -->
+              <g class="ve-n is-key" data-ref="bridge-swap">
+                <rect class="box" x="284" y="58" width="352" height="170" rx="6" />
+                <text x="460" y="84" text-anchor="middle" font-size="13.5" font-weight="600">PBX RTP Media Bridge</text>
+                <text x="460" y="104" text-anchor="middle" font-size="10.5" class="mono dim">Forwarding table rewritten in place (0 new INVITEs)</text>
+
+                <!-- Internal spliced arc B1 <-> B2 -->
+                <rect x="494" y="118" width="122" height="36" rx="4" fill="var(--ok-dim)" stroke="var(--ok)" stroke-width="1.5" data-ref="leg-b1 bridge-swap" />
+                <text x="555" y="140" text-anchor="middle" font-size="11.5" class="mono">Slot B1 (:30002)</text>
+
+                <rect x="494" y="176" width="122" height="36" rx="4" fill="var(--ok-dim)" stroke="var(--ok)" stroke-width="1.5" data-ref="leg-b2 bridge-swap" />
+                <text x="555" y="198" text-anchor="middle" font-size="11.5" class="mono">Slot B2 (:30006)</text>
+
+                <!-- Spliced connector -->
+                <path class="ve-e is-ok" data-ref="bridge-swap leg-b1 leg-b2" d="M 494 136 C 436 136, 436 194, 494 194" style="color:var(--ok)" marker-end="url(#m5-t-ah)" marker-start="url(#m5-t-ah)" />
+                <text x="382" y="169" text-anchor="middle" font-size="11" class="mono" fill="var(--ok)">SPLICED B1 &harr; B2</text>
+              </g>
+
+              <!-- BYE arrows to Alice -->
+              <path class="ve-e is-sig is-risk" d="M 284 114 L 208 114" style="color:var(--risk)" marker-end="url(#m5-t-ah)" />
+              <text x="246" y="105" text-anchor="middle" font-size="10" class="mono">BYE A1</text>
+              <path class="ve-e is-sig is-risk" d="M 284 176 L 208 176" style="color:var(--risk)" marker-end="url(#m5-t-ah)" />
+              <text x="246" y="167" text-anchor="middle" font-size="10" class="mono">BYE A2</text>
+
+              <!-- Bob (Leg B1) -->
+              <g class="ve-n is-ok" data-ref="leg-b1">
+                <rect class="box" x="716" y="64" width="190" height="72" rx="6" />
+                <text x="811" y="92" text-anchor="middle" font-size="13.5" font-weight="600">Bob · Leg B1</text>
+                <text x="811" y="111" text-anchor="middle" font-size="10.5" class="mono dim">Unhold (MoH stopped)</text>
+                <text x="811" y="126" text-anchor="middle" font-size="10.5" class="mono dim">Same dialog intact</text>
+              </g>
+
+              <!-- Charlie (Leg B2) -->
+              <g class="ve-n is-ok" data-ref="leg-b2">
+                <rect class="box" x="716" y="162" width="190" height="72" rx="6" />
+                <text x="811" y="190" text-anchor="middle" font-size="13.5" font-weight="600">Charlie · Leg B2</text>
+                <text x="811" y="209" text-anchor="middle" font-size="10.5" class="mono dim">Already answered</text>
+                <text x="811" y="224" text-anchor="middle" font-size="10.5" class="mono dim">Same dialog intact</text>
+              </g>
+
+              <!-- RTP links to Bob and Charlie -->
+              <path class="ve-e is-ok" data-ref="leg-b1 bridge-swap" data-flow="ve-dot-rtp" data-every="520"
+                    d="M 616 136 L 664 136 L 664 100 L 712 100" style="color:var(--ok)" marker-end="url(#m5-t-ah)" />
+              <path class="ve-e is-ok" data-ref="leg-b2 bridge-swap" data-flow="ve-dot-rtp" data-every="520"
+                    d="M 616 194 L 664 194 L 664 198 L 712 198" style="color:var(--ok)" marker-end="url(#m5-t-ah)" />
+
+              <g class="ve-dots"></g>
+            </svg>
+          </div>
+        </div>
+        <figcaption>
+          <span class="fig-n"></span>
+          <span>
+            During an attended transfer, <span class="term" data-ref="leg-b1">Leg B1</span> (Bob) and <span class="term" data-ref="leg-b2">Leg B2</span> (Charlie) stay anchored on the PBX. The B2BUA executes a <span class="term" data-ref="bridge-swap">Bridge Swap</span> between their RTP slots and releases Alice's legs with <code>BYE</code>.
+          </span>
+        </figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table class="ve-table">
+          <thead>
+            <tr>
+              <th>Transfer Type</th>
+              <th>SIP Header</th>
+              <th>Does Transferor Speak to Target First?</th>
+              <th>B2BUA Bridge Operation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Blind Transfer</strong> (RFC 3515)</td>
+              <td><code>Refer-To: sip:charlie@pbx</code></td>
+              <td>No — hands off blindly and tracks <code>NOTIFY (sipfrag)</code></td>
+              <td>Originates new <strong>Leg C</strong> to Charlie, then bridges <code>Leg B &harr; Leg C</code></td>
+            </tr>
+            <tr>
+              <td><strong>Attended Transfer</strong> (RFC 3891)</td>
+              <td><code>Refer-To: ...?Replaces=&lt;Call2&gt;</code></td>
+              <td>Yes — Bob held on Call 1, Charlie live on Call 2</td>
+              <td>Atomic swap of existing <code>Leg B1 &harr; Leg B2</code>; sends <code>BYE</code> to A1 &amp; A2</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 3: IVR, ACD QUEUES & MIX-MINUS CONFERENCING -->
+    <section id="ivr-conference" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Media Applications</span>
+        <h2>Conference mixers compute sum-minus-self so speakers never hear their own echo</h2>
+      </div>
+
+      <div class="reading-grid">
+        <div class="prose">
+          <p>
+            Beyond two-party calls, a B2BUA powers <strong>IVRs</strong> (answering Leg&nbsp;A locally, streaming audio prompts, and stepping a menu graph on RFC&nbsp;4733 DTMF digits) and <strong>Automatic Call Distribution (ACD) queues</strong> (parking inbound callers on MoH while hunting idle agents via round-robin or least-recent algorithms).
+          </p>
+          <p>
+            When three or more callers join an audio conference bridge (Multipoint Control Unit, MCU), a naive mixer that adds every stream (<code>S = X_A + X_B + X_C</code>) and broadcasts <code>S</code> back to everyone ruins the call in under two seconds: each person hears their own voice echoed back ~200&nbsp;ms late, and speakerphones re-capture that echo into a deafening feedback howl. Real conference mixers decode every leg to 16-bit linear PCM, compute the total sum <code>S</code>, and perform <span class="term" data-ref="mix-minus">Mix-Minus</span> subtraction so each participant receives <code>O_i = S - X_i</code> before re-encoding.
+          </p>
+        </div>
+        <aside class="margin-note">
+          <span class="mn-title">O(N) Mixing Math</span>
+          Computing one sum <code>S = &Sigma; X_j</code> and subtracting <code>X_i</code> per leg scales linearly in <code>O(N)</code> additions instead of <code>O(N&sup2;)</code>, while applying soft clipping/AGC so simultaneous speakers never overflow 16-bit signed PCM (&plusmn;32767).
+        </aside>
+      </div>
+
+      <figure class="ve-figure">
+        <div class="ve-frame">
+          <div class="ve-frame-head">
+            <span class="ve-frame-title">3-Party Mix-Minus Audio Conference Bridge (O_i = S &minus; X_i)</span>
+            <span class="ve-frame-meta">Decode to linear PCM &rarr; Total Sum S &rarr; Subtract Self X_i &rarr; Re-Encode</span>
+          </div>
+          <div class="ve-stage">
+            <svg viewBox="0 0 940 272" role="img" aria-label="Diagram of Mix-Minus conferencing showing streams A, B, and C decoded to linear PCM, summed to S, and subtracted individually so Alice gets B+C, Bob gets A+C, and Charlie gets A+B">
+              <defs>
+                <marker id="m5-m-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
+                </marker>
+              </defs>
+
+              <rect class="ve-bnd" x="236" y="16" width="468" height="240" rx="6" />
+              <text class="ve-bnd-t" x="250" y="36">Conference MCU (20 ms Linear PCM Frame Cycle)</text>
+
+              <!-- Inputs left -->
+              <g class="ve-n" data-ref="mix-minus">
+                <rect class="box" x="18" y="42" width="166" height="52" rx="5" />
+                <text x="101" y="65" text-anchor="middle" font-size="13" font-weight="600">Alice In (X_A)</text>
+                <text x="101" y="83" text-anchor="middle" font-size="10.5" class="mono dim">Decode G.711 &rarr; PCM</text>
+              </g>
+              <g class="ve-n" data-ref="mix-minus">
+                <rect class="box" x="18" y="112" width="166" height="52" rx="5" />
+                <text x="101" y="135" text-anchor="middle" font-size="13" font-weight="600">Bob In (X_B)</text>
+                <text x="101" y="153" text-anchor="middle" font-size="10.5" class="mono dim">Decode Opus &rarr; PCM</text>
+              </g>
+              <g class="ve-n" data-ref="mix-minus">
+                <rect class="box" x="18" y="182" width="166" height="52" rx="5" />
+                <text x="101" y="205" text-anchor="middle" font-size="13" font-weight="600">Charlie In (X_C)</text>
+                <text x="101" y="223" text-anchor="middle" font-size="10.5" class="mono dim">Decode G.711 &rarr; PCM</text>
+              </g>
+
+              <!-- Summing bus -->
+              <g class="ve-n is-key" data-ref="mix-minus">
+                <rect class="box" x="268" y="96" width="168" height="84" rx="6" />
+                <text x="352" y="128" text-anchor="middle" font-size="14" font-weight="600">Sum Bus (S)</text>
+                <text x="352" y="149" text-anchor="middle" font-size="11.5" class="mono">S = X_A + X_B + X_C</text>
+                <text x="352" y="167" text-anchor="middle" font-size="10" class="mono dim">16-bit linear PCM</text>
+              </g>
+
+              <!-- Mix-minus subtractors -->
+              <g class="ve-n is-ok" data-ref="mix-minus">
+                <rect class="box" x="498" y="42" width="182" height="52" rx="5" />
+                <text x="589" y="65" text-anchor="middle" font-size="12.5" font-weight="600">O_A = S &minus; X_A</text>
+                <text x="589" y="83" text-anchor="middle" font-size="10.5" class="mono dim">= X_B + X_C (no A echo)</text>
+              </g>
+              <g class="ve-n is-ok" data-ref="mix-minus">
+                <rect class="box" x="498" y="112" width="182" height="52" rx="5" />
+                <text x="589" y="135" text-anchor="middle" font-size="12.5" font-weight="600">O_B = S &minus; X_B</text>
+                <text x="589" y="153" text-anchor="middle" font-size="10.5" class="mono dim">= X_A + X_C (no B echo)</text>
+              </g>
+              <g class="ve-n is-ok" data-ref="mix-minus">
+                <rect class="box" x="498" y="182" width="182" height="52" rx="5" />
+                <text x="589" y="205" text-anchor="middle" font-size="12.5" font-weight="600">O_C = S &minus; X_C</text>
+                <text x="589" y="223" text-anchor="middle" font-size="10.5" class="mono dim">= X_A + X_B (no C echo)</text>
+              </g>
+
+              <!-- Outputs right -->
+              <g class="ve-n" data-ref="mix-minus">
+                <rect class="box" x="756" y="42" width="166" height="52" rx="5" />
+                <text x="839" y="65" text-anchor="middle" font-size="13" font-weight="600">Alice Out</text>
+                <text x="839" y="83" text-anchor="middle" font-size="10.5" class="mono dim">Hears Bob + Charlie</text>
+              </g>
+              <g class="ve-n" data-ref="mix-minus">
+                <rect class="box" x="756" y="112" width="166" height="52" rx="5" />
+                <text x="839" y="135" text-anchor="middle" font-size="13" font-weight="600">Bob Out</text>
+                <text x="839" y="153" text-anchor="middle" font-size="10.5" class="mono dim">Hears Alice + Charlie</text>
+              </g>
+              <g class="ve-n" data-ref="mix-minus">
+                <rect class="box" x="756" y="182" width="166" height="52" rx="5" />
+                <text x="839" y="205" text-anchor="middle" font-size="13" font-weight="600">Charlie Out</text>
+                <text x="839" y="223" text-anchor="middle" font-size="10.5" class="mono dim">Hears Alice + Bob</text>
+              </g>
+
+              <!-- Edges -->
+              <path class="ve-e is-info" d="M 184 68 L 264 118" style="color:var(--info)" marker-end="url(#m5-m-ah)" />
+              <path class="ve-e is-info" d="M 184 138 L 264 138" style="color:var(--info)" marker-end="url(#m5-m-ah)" />
+              <path class="ve-e is-info" d="M 184 208 L 264 158" style="color:var(--info)" marker-end="url(#m5-m-ah)" />
+
+              <path class="ve-e is-hot" d="M 436 118 L 494 68" style="color:var(--accent)" marker-end="url(#m5-m-ah)" />
+              <path class="ve-e is-hot" d="M 436 138 L 494 138" style="color:var(--accent)" marker-end="url(#m5-m-ah)" />
+              <path class="ve-e is-hot" d="M 436 158 L 494 208" style="color:var(--accent)" marker-end="url(#m5-m-ah)" />
+
+              <path class="ve-e is-ok" d="M 680 68 L 752 68" style="color:var(--ok)" marker-end="url(#m5-m-ah)" />
+              <path class="ve-e is-ok" d="M 680 138 L 752 138" style="color:var(--ok)" marker-end="url(#m5-m-ah)" />
+              <path class="ve-e is-ok" d="M 680 208 L 752 208" style="color:var(--ok)" marker-end="url(#m5-m-ah)" />
+            </svg>
+          </div>
+        </div>
+        <figcaption>
+          <span class="fig-n"></span>
+          <span>
+            <span class="term" data-ref="mix-minus">Mix-Minus</span> conferencing sums all decoded PCM streams once into <code>S</code> and subtracts each speaker's own input <code>X_i</code> before encoding their outbound RTP stream.
+          </span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- SECTION 4: INTERACTIVE LAB 05 -->
+    <section id="lab-05" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Interactive Instrument</span>
+        <h2>Lab 05: 5-Scenario B2BUA Call-Control State Machine Player</h2>
+      </div>
+
+      <div class="prose">
+        <p>
+          Step through all five PBX call-control workflows frame by frame. Watch how SIP legs open, hold, transfer, and splice inside the RTP Media Bridge — and inspect live linear PCM sample math inside the 3-party Mix-Minus mixer.
+        </p>
+      </div>
+
+      <figure class="ve-figure">
+        <div class="ve-frame" id="lab05-root">
+          <div class="ve-frame-head">
+            <span class="ve-frame-title">B2BUA Call-Control State Machine Player</span>
+            <span class="chip" data-st="info" id="lab05-badge">Challenge: Complete Attended Transfer &amp; 3-Party Mix-Minus</span>
+          </div>
+
+          <div class="lab-panel" style="border-top:none;border-bottom:1px solid var(--border);">
+            <div class="btn-row" id="lab05-scenarios">
+              <button class="btn-toggle" type="button" data-scen="early-media" aria-pressed="true">1. 183 Early Media + PRACK</button>
+              <button class="btn-toggle" type="button" data-scen="hold-moh" aria-pressed="false">2. Hold + Music on Hold</button>
+              <button class="btn-toggle" type="button" data-scen="blind-transfer" aria-pressed="false">3. Blind Transfer (REFER)</button>
+              <button class="btn-toggle" type="button" data-scen="attended-transfer" aria-pressed="false">4. Attended Transfer (Bridge Swap)</button>
+              <button class="btn-toggle" type="button" data-scen="mix-minus" aria-pressed="false">5. 3-Party Mix-Minus</button>
+            </div>
+            <div class="btn-row">
+              <span class="chip" id="lab05-chk-att">Attended Transfer: Step to end</span>
+              <span class="chip" id="lab05-chk-mix">3-Party Mix-Minus: Step to end</span>
+            </div>
+          </div>
+
+          <div class="ve-stage">
+            <svg id="lab05-svg" viewBox="0 0 920 368" role="img" aria-label="Animated B2BUA call control diagram showing active SIP legs, SDP direction attributes, RTP bridge cross-connects, and mix-minus audio bars"></svg>
+          </div>
+
+          <div class="ve-player">
+            <div class="lab-readout" id="lab05-caption"></div>
+            <div class="ve-controls">
+              <button class="btn" type="button" id="lab05-prev">&larr; Prev</button>
+              <button class="btn-primary" type="button" id="lab05-play" aria-pressed="false">Play</button>
+              <input type="range" id="lab05-range" min="0" max="4" value="0" aria-label="Scenario step scrubber" />
+              <button class="btn" type="button" id="lab05-next">Next &rarr;</button>
+              <span class="mono" id="lab05-pos" style="font-size:var(--t-label);color:var(--text-dim);">1 / 5</span>
+            </div>
+          </div>
+
+          <div class="kpis">
+            <div class="kpi">
+              <span class="kpi-label">Active SIP Legs</span>
+              <span class="kpi-val" id="lab05-kpi-legs">Leg A + B</span>
+              <span class="kpi-sub" id="lab05-kpi-legs-sub">Early dialog</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Bridge Wiring</span>
+              <span class="kpi-val is-accent" id="lab05-kpi-bridge">A &harr; B</span>
+              <span class="kpi-sub" id="lab05-kpi-bridge-sub">Media cross-connect</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">SDP Attribute</span>
+              <span class="kpi-val" id="lab05-kpi-sdp">sendrecv</span>
+              <span class="kpi-sub" id="lab05-kpi-sdp-sub">Active direction</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Billing / State</span>
+              <span class="kpi-val is-ok" id="lab05-kpi-state">Ringing</span>
+              <span class="kpi-sub" id="lab05-kpi-state-sub">No ANM yet</span>
+            </div>
+          </div>
+
+          <div class="lab-panel">
+            <div class="sec-label">Active SIP / SDP / Bridge State Frame</div>
+            <pre><code id="lab05-trace"></code></pre>
+          </div>
+        </div>
+        <figcaption>
+          <span class="fig-n"></span>
+          <span>
+            5-Scenario Call-Control State Machine. Complete the challenge by stepping to the final frame of both <strong>Attended Transfer (Bridge Swap)</strong> and <strong>3-Party Mix-Minus</strong>.
+          </span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- SECTION 5: SOCRATIC CHECK -->
+    <section id="socratic-check" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Verify Mastery</span>
+        <h2>Stress-test your Hold, REFER, and Mix-Minus intuition</h2>
+      </div>
+      <div data-socratic-module="m5-pbx-call-control"></div>
+
+      <div class="callout">
+        <div><span class="chip" data-st="ok">Done When</span></div>
+        <p>
+          You can trace RFC&nbsp;6337 Hold SDP transitions without dropping RTCP, distinguish Blind vs Attended <code>REFER</code> at the RTP bridge level, explain why carriers restrict <code>183</code> Early Media, and derive the <code>O_i = S &minus; X_i</code> mix-minus formula.
+        </p>
+      </div>
+    </section>
+
+    <nav class="module-pager" aria-label="Module navigation">
+      <a class="btn" href="./04-proxy-vs-b2bua.html">&larr; Module 04: Proxy vs B2BUA</a>
+      <a class="btn-primary" href="./06-pstn-trunks-webrtc.html">Module 06: PSTN Trunks &amp; WebRTC &rarr;</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>Module 05 · PBX Call Control · RFC 3262 / 3960 / 3515 / 3891 / 6337</span>
+      <span><a href="../index.html">Overview</a> · <a href="../tutor.html">Socratic Workbench</a></span>
+    </div>
+  </footer>
+
+  <script src="../js/ve-kit.js"></script>
+  <script src="../js/curriculum-data.js"></script>
+  <script src="../js/socratic-engine.js"></script>
+  <script src="../js/labs/lab-05-call-control.js"></script>
+</body>
+</html>

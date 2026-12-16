@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "diagnostic_done": true,
+  "diagnostic_answers": {
+    "diag-1": "a",
+    "diag-2": "b",
+    "diag-3": "b",
+    "diag-4": "d",
+    "diag-5": "d",
+    "diag-6": "d"
+  },
+  "target_level": 4,
+  "modules": {
+    "m0-copper-packets": {
+      "level": 4,
+      "checks": [
+        "m0-predict",
+        "m0-recall"
+      ],
+      "lab_passed": true,
+      "last_reviewed": "2026-12-01",
+      "next_review": "2026-12-22",
+      "evidence": [
+        "2026-12-01: Derived 10 ms vs 20 ms G.711 L3 wire rate (96 kbps vs 80 kbps) cold",
+        "2026-12-01: Passed interactive Voice Packetizer lab and make lab-03 G.711 companding tests"
+      ],
+      "misconceptions": []
+    },
+    "m1-sip-signaling": {
+      "level": 2,
+      "checks": [
+        "m1-recall"
+      ],
+      "lab_passed": false,
+      "last_reviewed": "2026-12-05",
+      "next_review": "2026-12-12",
+      "evidence": [
+        "2026-12-05: Distinguished Dialog (Call-ID + From/To tags) from Transaction (Via branch + CSeq)"
+      ],
+      "misconceptions": [
+        "Initially assumed 2xx ACK followed the Via stack instead of Contact/Record-Route"
+      ]
+    },
+    "m2-sdp-rtp-quality": {
+      "level": 1,
+      "checks": [],
+      "lab_passed": false,
+      "last_reviewed": "2026-12-05",
+      "next_review": "2026-12-12",
+      "evidence": [
+        "2026-12-05: Diagnostic placed at Level 1"
+      ],
+      "misconceptions": []
+    },
+    "m3-nat-traversal": {
+      "level": 0,
+      "checks": [],
+      "lab_passed": false,
+      "last_reviewed": null,
+      "next_review": null,
+      "evidence": [],
+      "misconceptions": []
+    },
+    "m4-proxy-vs-b2bua": {
+      "level": 0,
+      "checks": [],
+      "lab_passed": false,
+      "last_reviewed": null,
+      "next_review": null,
+      "evidence": [],
+      "misconceptions": []
+    },
+    "m5-pbx-call-control": {
+      "level": 0,
+      "checks": [],
+      "lab_passed": false,
+      "last_reviewed": null,
+      "next_review": null,
+      "evidence": [],
+      "misconceptions": []
+    },
+    "m6-pstn-trunks-webrtc": {
+      "level": 0,
+      "checks": [],
+      "lab_passed": false,
+      "last_reviewed": null,
+      "next_review": null,
+      "evidence": [],
+      "misconceptions": []
+    },
+    "m7-security-scale": {
+      "level": 0,
+      "checks": [],
+      "lab_passed": false,
+      "last_reviewed": null,
+      "next_review": null,
+      "evidence": [],
+      "misconceptions": []
+    }
+  },
+  "exam": {
+    "passed": false,
+    "completed_at": null,
+    "score": null
+  }
+}

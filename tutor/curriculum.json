@@ -1,0 +1,537 @@
+{
+  "title": "Telephony to SIP PBX",
+  "target_level": 4,
+  "modules": [
+    {
+      "id": "m0-copper-packets",
+      "num": "00",
+      "act": "Act I · Voice & Protocol Foundations",
+      "short_title": "Copper to Packets",
+      "title": "From Copper Wires to Packets",
+      "site_page": "site/modules/00-copper-to-packets.html",
+      "href": "modules/00-copper-to-packets.html",
+      "python_lab": "labs/03-rtp-jitter-dtmf",
+      "lab_cmd": "make lab-03",
+      "extra_labs": [],
+      "rfcs": [
+        "ITU-T G.711",
+        "ITU-T Q.850",
+        "RFC 3398",
+        "RFC 3326"
+      ],
+      "summary": "Why PSTN samples speech at 8 kHz (64 kbps G.711), how FXS/FXO copper loops work, and why SIP mirrors SS7 ISUP call states.",
+      "lab_challenge": "In the Voice Packetizer instrument, set G.711 PCMU at 10 ms vs 20 ms ptime to observe header overhead jump from 20% to 33.3% (96 kbps wire rate), then verify an 8 kHz Nyquist-safe sample rate.",
+      "done_when": "Can derive G.711 20 ms payload (160 B) and wire bitrate (80 kbps L3), distinguish FXS vs FXO, and map IAM/ACM/ANM/REL to SIP equivalents without notes.",
+      "checks": [
+        {
+          "id": "m0-predict",
+          "kind": "predict",
+          "title": "Predict: Shrinking ptime from 20 ms to 10 ms",
+          "prompt": "A G.711 PCMU stream carries 64 kbps of voice. You lower packetization time (ptime) from 20 ms to 10 ms to shave 10 ms of delay. What happens to packets per second and IPv4/UDP/RTP Layer-3 wire bandwidth?",
+          "probes": [
+            "Not quite. How many bytes of G.711 voice fit inside 10 ms at 8 bytes/ms, and does the 40-byte IPv4 + UDP + RTP header shrink when the payload shrinks?",
+            "Count the total bytes per packet at 10 ms: 80 bytes payload + 40 bytes fixed headers = 120 bytes, sent 100 times per second. Multiply 120 * 8 * 100."
+          ],
+          "reveal": "At 20 ms you send 50 pps * (160 B payload + 40 B headers) = 80 kbps. At 10 ms you send 100 pps * (80 B + 40 B) = 96 kbps — doubling the fixed 40-byte header tax per second."
+        },
+        {
+          "id": "m0-recall",
+          "kind": "recall",
+          "title": "Mechanism: SS7 ISUP to SIP Lifecycle",
+          "prompt": "When a traditional PSTN switch bridges into your SIP PBX (RFC 3398), which SS7 ISUP sequence maps directly onto SIP INVITE -> 180 Ringing -> 200 OK -> BYE -> 200 OK?",
+          "probes": [
+            "Check the PSTN trunk signaling protocol: SS7 ISUP uses three-letter circuit-control messages starting with Initial Address Message.",
+            "Initial Address (IAM) invites the trunk, Address Complete (ACM) reports ringing, Answer (ANM) starts billing, and Release / Release Complete (REL/RLC) free the circuit."
+          ],
+          "reveal": "RFC 3398 maps SS7 ISUP IAM -> INVITE, ACM -> 180/183, ANM -> 200 OK, REL -> BYE, and RLC -> 200 OK (BYE), carrying Q.850 disconnect causes in the SIP Reason header (RFC 3326)."
+        },
+        {
+          "id": "m0-devil",
+          "kind": "adversarial",
+          "title": "Devil's Advocate (L5): Wiring FXS vs FXO",
+          "prompt": "A technician plugs an analog desk phone into an FXO port on a VoIP gateway instead of an FXS port, and plugs a second FXS port straight into the PSTN wall jack. What actually happens in both cases?",
+          "probes": [
+            "Think about which side supplies -48V DC battery and ~90V AC ringing voltage: the wall jack (FXS) or the telephone handset (FXO)?",
+            "An FXO port expects battery and dial tone from a line, just like a phone. Two FXO devices wait forever with zero voltage; two FXS sources push power into each other."
+          ],
+          "reveal": "FXS (Foreign Exchange Subscriber) delivers -48V DC, dial tone, and ringing voltage to a phone. FXO (Foreign Exchange Office) draws loop current like a phone. FXO-to-FXO is dead; FXS-to-FXS drives voltage into another power source."
+        }
+      ],
+      "spaced_review": {
+        "prompt": "Human speech spans ~300 to 3,400 Hz. Why did ITU-T G.711 standardize 8,000 Hz sampling instead of 4,000 Hz, and what breaks if you sample a 3,200 Hz tone at 4,000 Hz?",
+        "reveal": "Nyquist requires sampling strictly above 2 * f_max. For a 3.4 kHz voiceband with real-world anti-aliasing roll-off, 8 kHz is the floor; sampling at 4 kHz folds frequencies above 2 kHz back as aliasing distortion (3,200 Hz aliases to 800 Hz)."
+      }
+    },
+    {
+      "id": "m1-sip-signaling",
+      "num": "01",
+      "act": "Act I · Voice & Protocol Foundations",
+      "short_title": "SIP Signaling & FSM",
+      "title": "SIP Signaling, Routing Headers & the 32-Second Drop",
+      "site_page": "site/modules/01-sip-signaling.html",
+      "href": "modules/01-sip-signaling.html",
+      "python_lab": "labs/01-sip-parser-fsm",
+      "lab_cmd": "make lab-01",
+      "extra_labs": [
+        "make lab-02"
+      ],
+      "rfcs": [
+        "RFC 3261",
+        "RFC 2617 / 7616"
+      ],
+      "summary": "REGISTER Digest auth, Transaction vs Dialog identity, Via vs Record-Route vs Contact, and why missing 2xx ACK drops calls at 32 seconds.",
+      "lab_challenge": "In the SIP Call Ladder & Timer Simulator, inject a broken Contact IP, observe Timer G retransmissions hit the 32.0 s wall, then restore Contact or Record-Route so ACK completes the dialog.",
+      "done_when": "Can trace Via vs Record-Route vs Contact across a 2-proxy path, explain why 2xx ACK is outside the INVITE server transaction, and diagnose a 32-second drop from a packet trace.",
+      "checks": [
+        {
+          "id": "m1-predict",
+          "kind": "predict",
+          "title": "Predict: Audio Works, Then Call Drops at 32.0 Seconds",
+          "prompt": "Alice calls Bob through a SIP proxy. Bob answers, both hear clear audio, yet at exactly t = 32 seconds Bob sends BYE. Your trace shows Bob retransmitting 200 OK repeatedly and never seeing ACK. Why did 200 OK reach Alice while Alice's ACK vanished?",
+          "probes": [
+            "Not quite. Look at which header routed Bob's 200 OK back to Alice (the hop-by-hop return stack) versus which header tells Alice where to send the 2xx ACK.",
+            "In RFC 3261, responses always follow the Via stack back. An ACK to a 2xx is a brand-new end-to-end request routed to the remote Contact URI (or Record-Route set) — NOT the Via header."
+          ],
+          "reveal": "200 OK follows Via headers hop-by-hop back to Alice. Alice's 2xx ACK is routed to Bob's Contact URI (unless a proxy added Record-Route). If Contact holds an unroutable private IP, ACK vanishes and Bob tears down the dialog after Timer H (64 * T1 = 32 s)."
+        },
+        {
+          "id": "m1-recall",
+          "kind": "recall",
+          "title": "Mechanism: Transaction vs Dialog Identifiers",
+          "prompt": "During an active phone call, Alice sends a mid-call re-INVITE to put Bob on hold, and later sends BYE. Which identifiers stay identical across the whole call (Dialog), and which identifier changes for every new request (Transaction)?",
+          "probes": [
+            "Think about scope: a dialog spans INVITE, re-INVITE, and BYE over 20 minutes; a transaction spans one request and its responses over milliseconds.",
+            "Which three fields uniquely pair two endpoints in a long-lived session (one shared ID plus two endpoint-generated tags), and which parameter does every sender mint fresh with prefix z9hG4bK?"
+          ],
+          "reveal": "RFC 3261 identifies a Dialog by (Call-ID, local tag, remote tag) across the whole call, and a Transaction by the top Via branch parameter (starting with magic cookie z9hG4bK) plus CSeq method."
+        },
+        {
+          "id": "m1-devil",
+          "kind": "adversarial",
+          "title": "Devil's Advocate (L5): Does TCP Eliminate Contact / Record-Route Bugs?",
+          "prompt": "A teammate says: 'Let's switch SIP from UDP to TCP so TCP guarantees packet delivery and we never see the 32-second missing-ACK call drop again.' Does TCP fix that failure?",
+          "probes": [
+            "Wait: when Alice builds the ACK for 200 OK, what IP address does she open a TCP connection to if the proxy omitted Record-Route and Bob advertised a private Contact IP?",
+            "Can TCP deliver bytes to an unroutable private IP across the internet? And does Bob's UAS still require a SIP-layer ACK to its 200 OK over TCP?"
+          ],
+          "reveal": "TCP fixes hop-level UDP packet loss (so Timer A/G hop retransmits stop), NOT SIP-layer misrouting. Because 2xx ACK is still end-to-end routed via Contact/Route, an unroutable Contact still fails to deliver ACK and Bob still aborts after 64 * T1 (32 s)."
+        }
+      ],
+      "spaced_review": {
+        "prompt": "In RFC 3261 over UDP, why does the INVITE Client Transaction stop Timer A as soon as 100 Trying arrives, even though the phone has not been answered yet?",
+        "reveal": "100 Trying is a hop-by-hop provisional response that moves the INVITE client transaction from Calling to Proceeding, halting Timer A retransmissions while the next hop handles downstream delivery."
+      }
+    },
+    {
+      "id": "m2-sdp-rtp-quality",
+      "num": "02",
+      "act": "Act I · Voice & Protocol Foundations",
+      "short_title": "SDP, RTP & Voice Quality",
+      "title": "SDP Offer/Answer, RTP Streams, Jitter Buffers & DTMF",
+      "site_page": "site/modules/02-sdp-rtp-quality.html",
+      "href": "modules/02-sdp-rtp-quality.html",
+      "python_lab": "labs/03-rtp-jitter-dtmf",
+      "lab_cmd": "make lab-03",
+      "extra_labs": [],
+      "rfcs": [
+        "RFC 3264",
+        "RFC 3550",
+        "RFC 4733",
+        "ITU-T G.107 / G.114"
+      ],
+      "summary": "SDP codec negotiation, 12-byte RTP headers, RFC 3550 jitter math, jitter-buffer vs latency trade-offs, MOS/R-factor, and RFC 4733 DTMF.",
+      "lab_challenge": "In the RTP Jitter & MOS Simulator, set Network Jitter to 35 ms and WAN delay to 45 ms, then tune the Jitter Buffer so packet late-drops stay under 2% AND Mouth-to-Ear delay stays <= 150 ms (MOS >= 3.9).",
+      "done_when": "Can decode a 12-byte RTP header, match an SDP offer/answer, explain the jitter-buffer vs latency trade-off quantitatively, and explain why RFC 4733 beats in-band DTMF.",
+      "checks": [
+        {
+          "id": "m2-predict",
+          "kind": "predict",
+          "title": "Predict: 40 ms Jitter Inside a 20 ms Fixed Jitter Buffer",
+          "prompt": "A VoIP call has 0% network packet loss on the wire, 30 ms one-way WAN delay, and bursts of 40 ms network jitter. The receiver uses a tiny 20 ms fixed jitter buffer. What happens to voice quality, and what breaks if you instead crank the buffer to 200 ms?",
+          "probes": [
+            "Not quite. Even with 0% wire loss, if packet #8 arrives 35 ms late when the playout buffer only holds 20 ms of cushion, can the speaker wait without stalling?",
+            "A late packet past the playout deadline is discarded just like a lost packet. Now add 200 ms of buffer onto codec + WAN latency and compare against ITU-T G.114's 150 ms interactive ceiling."
+          ],
+          "reveal": "A jitter buffer trades latency for smoothness. Too small (< jitter spread) turns jitter into late-arrival discards; too large pushes mouth-to-ear delay past ITU-T G.114's 150 ms target into walkie-talkie talk-over."
+        },
+        {
+          "id": "m2-recall",
+          "kind": "recall",
+          "title": "Mechanism: RTP Sequence Number vs Timestamp",
+          "prompt": "In an active 8 kHz G.711 call using 20 ms frames, packet N has Sequence = 4100 and Timestamp = 32000. After 1 second of silence (DTX/VAD suppressed sending packets), the speaker talks again. What happens to Sequence vs Timestamp on the very next RTP packet?",
+          "probes": [
+            "Ask what each field measures: Sequence counts transmitted packets so the receiver detects wire loss; Timestamp marks wall-clock audio sampling instants at 8,000 ticks/sec.",
+            "If zero packets were sent during the 1-second pause, should Sequence skip numbers (making the receiver think 50 packets were lost!), or increment by 1 while Timestamp advances by 8,000 samples?"
+          ],
+          "reveal": "Sequence increments by +1 per sent packet (so DTX silence is not miscounted as packet loss). Timestamp advances by real elapsed sample clock (+8,000 for 1 s at 8 kHz), and Marker (M=1) signals a new talk-spurt so the jitter buffer can re-sync."
+        },
+        {
+          "id": "m2-devil",
+          "kind": "adversarial",
+          "title": "Devil's Advocate (L5): Surviving UDP Loss in RFC 4733 DTMF",
+          "prompt": "We ditched in-band audio DTMF tones because low-bitrate codecs distort dual sine waves, and switched to RFC 4733 (telephone-event inside RTP over UDP). What stops a single dropped UDP packet from erasing a digit or leaving the key stuck down forever?",
+          "probes": [
+            "Remember RTP runs over unreliable UDP. When a user presses '5' for 160 ms, does RFC 4733 send just one packet or a stream of updates carrying elapsed duration?",
+            "If the very last packet saying 'key released' drops on the wire, how does RFC 4733 make sure the receiver still sees the End (E) bit?"
+          ],
+          "reveal": "RFC 4733 sends continuous 20 ms updates with the same start timestamp and increasing duration, then sends the End (E=1) packet redundantly (typically 3x) so single-packet UDP loss neither drops the digit nor hangs the tone."
+        }
+      ],
+      "spaced_review": {
+        "prompt": "Alice offers SDP codecs `0 8 111` (PCMU, PCMA, Opus) and Bob supports only `18` (G.729) with no transcoder in the path. What SIP response does Bob return and why?",
+        "reveal": "When no mutually supported media codec exists in the SDP Offer/Answer (RFC 3264) and no B2BUA transcoder bridges them, the UAS rejects the session with 488 Not Acceptable Here."
+      }
+    },
+    {
+      "id": "m3-nat-traversal",
+      "num": "03",
+      "act": "Act II · The Real-World Wall",
+      "short_title": "NAT & One-Way Audio",
+      "title": "The NAT Wall: One-Way Audio, SIP ALG & ICE/STUN/TURN",
+      "site_page": "site/modules/03-nat-traversal.html",
+      "href": "modules/03-nat-traversal.html",
+      "python_lab": "labs/04-nat-symmetric-rtp",
+      "lab_cmd": "make lab-04",
+      "extra_labs": [],
+      "rfcs": [
+        "RFC 3581",
+        "RFC 5389",
+        "RFC 5766",
+        "RFC 8445"
+      ],
+      "summary": "Why NAT breaks SIP signaling and RTP media independently, why SIP ALG is toxic, Symmetric RTP latching, and ICE/STUN/TURN.",
+      "lab_challenge": "In the NAT One-Way Audio Debugger, reproduce One-Way Audio (Cone NAT -> Public PBX without Symmetric RTP) AND Symmetric-to-Symmetric No Audio, then repair both cleanly without enabling SIP ALG.",
+      "done_when": "Can diagnose one-way vs zero-way audio from an SDP pair, explain rport + Symmetric RTP latching, explain why STUN fails on Symmetric NAT, and explain why SIP ALG fails with TLS.",
+      "checks": [
+        {
+          "id": "m3-predict",
+          "kind": "predict",
+          "title": "Predict: Who Hears Whom in Naive NAT-to-Cloud-PBX?",
+          "prompt": "Alice's phone sits behind home NAT (192.168.1.50) and calls a cloud PBX on a public IP (203.0.113.10). SIP signaling gets through via rport, but Alice puts `c=IN IP4 192.168.1.50` in her SDP and the PBX does NOT enable Symmetric RTP. Who hears whom?",
+          "probes": [
+            "Careful — trace BOTH directions separately. First: where does Alice send her RTP packets (look at the PBX's public IP in 200 OK SDP)? Does that reach the PBX?",
+            "Second: where does the PBX send its return RTP packets when it trusts Alice's SDP `c=IN IP4 192.168.1.50`? Can a cloud server route to 192.168.1.50?"
+          ],
+          "reveal": "Alice sends RTP outbound to the PBX's public IP (203.0.113.10), so the PBX hears Alice. The PBX blindly sends return RTP to 192.168.1.50 from Alice's SDP, which drops unrouted — leaving Alice with silence until Symmetric RTP or RTPEngine latches onto Alice's real NAT source IP:port."
+        },
+        {
+          "id": "m3-recall",
+          "kind": "recall",
+          "title": "Mechanism: Why STUN Fails Behind Symmetric (EDM) NAT",
+          "prompt": "Alice's phone asks a public STUN server 'what is my public IP:port?' and puts the STUN answer (198.51.100.7:41200) into her SDP. Why does this STILL fail when Alice sits behind a Symmetric (Endpoint-Dependent Mapping) NAT?",
+          "probes": [
+            "Recall the receptionist model: an EIM (Cone) NAT reuses one external port for every destination, whereas an EDM (Symmetric) NAT assigns a distinct external port per destination IP:port.",
+            "If the NAT gave Alice port 41200 for the STUN server, what happens when Bob sends RTP to 41200 from a DIFFERENT IP?"
+          ],
+          "reveal": "Under Endpoint-Dependent (Symmetric) NAT, the mapping (local_ip:port -> external_port) changes for every remote destination IP:port. The STUN-discovered port is valid only for the STUN server; reaching the peer requires a TURN relay or public media anchor (RTPEngine)."
+        },
+        {
+          "id": "m3-devil",
+          "kind": "adversarial",
+          "title": "Devil's Advocate (L5): The Symmetric-RTP Deadlock",
+          "prompt": "Symmetric RTP (waiting for the first inbound RTP packet to learn the peer's true NAT address) fixes NAT-to-Cloud-PBX calls cleanly. Why does Symmetric RTP deadlock into total silence if BOTH phones behind NAT try to use it directly peer-to-peer without a public relay?",
+          "probes": [
+            "Suppose Phone A waits for Phone B's first RTP packet before learning where to send, and Phone B simultaneously waits for Phone A's first RTP packet — who speaks first, and where can they aim?",
+            "Contrast that with a public PBX / RTPEngine: at least ONE side has a fixed public IP that both NAT'd phones can safely transmit their first packet to."
+          ],
+          "reveal": "Symmetric RTP requires at least one publicly addressable anchor (PBX / RTPEngine / TURN) that NAT'd endpoints can send their first packet toward. Two NAT'd endpoints waiting on each other deadlock unless coordinated by ICE hole punching or anchored by a public relay."
+        }
+      ],
+      "spaced_review": {
+        "prompt": "Why do VoIP engineers almost universally disable SIP ALG on office routers, especially once SIP over TLS is enabled?",
+        "reveal": "Consumer router SIP ALGs use brittle regex rewrites that corrupt headers and Content-Length, cannot inspect TLS-encrypted SIP anyway, and clash with server-side NAT handling (rport / RTPEngine)."
+      }
+    },
+    {
+      "id": "m4-proxy-vs-b2bua",
+      "num": "04",
+      "act": "Act III · Building a SIP PBX",
+      "short_title": "Proxy vs B2BUA Core",
+      "title": "Proxy vs B2BUA: Architecting the Core of a SIP PBX",
+      "site_page": "site/modules/04-proxy-vs-b2bua.html",
+      "href": "modules/04-proxy-vs-b2bua.html",
+      "python_lab": "labs/05-mini-b2bua-pbx",
+      "lab_cmd": "make lab-05",
+      "extra_labs": [
+        "make lab-02"
+      ],
+      "rfcs": [
+        "RFC 3261 §16",
+        "RFC 7092",
+        "RFC 4028"
+      ],
+      "summary": "Why a feature PBX must be a B2BUA splitting Leg A and Leg B, plus Registrar/Location Table, RTP Media Bridge, Dialplan, Forking, and CDRs.",
+      "lab_challenge": "In the Proxy vs B2BUA & Dialplan Sandbox, switch the call to B2BUA mode, dial ring group 2000 (parallel forking), then test an unanswered vs answered call and inspect the Leg A/B Call-IDs and CDR billsec.",
+      "done_when": "Can draw the 5 subsystems of a minimal SIP PBX, explain why Leg A and Leg B have distinct Call-IDs and tags, trace parallel forking + CANCEL, and compute duration vs billsec for answered vs missed calls.",
+      "checks": [
+        {
+          "id": "m4-predict",
+          "kind": "predict",
+          "title": "Predict: Caller Loses Signal Mid-Call Without Sending BYE",
+          "prompt": "Alice calls Bob via a VoIP system. Mid-conversation, Alice's phone battery dies instantly — no SIP BYE is ever sent. Compare what happens in a pure SIP Proxy (direct RTP) versus a B2BUA with an RTP Media Bridge (and/or RFC 4028 Session Timers).",
+          "probes": [
+            "Check the data plane in a pure SIP Proxy: do RTP packets flow through the Proxy after 200 OK/ACK?",
+            "If no RTP touches the Proxy and Alice never sent BYE, how could a pure Proxy know Alice's phone died — versus a B2BUA anchoring the RTP bridge?"
+          ],
+          "reveal": "A pure SIP Proxy is blind to media; if a phone dies without BYE, it can leave ghost dialogs and broken billing. A B2BUA anchoring RTP detects media timeout (e.g. 30 s zero RTP) or RFC 4028 Session Timer failure, sends BYE to the surviving leg, and seals the CDR."
+        },
+        {
+          "id": "m4-recall",
+          "kind": "recall",
+          "title": "Mechanism: Parallel Forking and CANCEL",
+          "prompt": "Extension 2000 (Sales Ring Group) forks an incoming call to 3 phones (1001, 1002, 1003) simultaneously. Phone 1002 picks up first (200 OK). What exact SIP method must the PBX immediately send to 1001 and 1003, and why NOT BYE?",
+          "probes": [
+            "Check the SIP rule for tearing down a call BEFORE 200 OK versus AFTER 200 OK: have 1001 and 1003 confirmed dialogs yet?",
+            "Which SIP request cancels a ringing (provisional 180) INVITE transaction using the same Call-ID, CSeq number, and branch?"
+          ],
+          "reveal": "RFC 3261 uses CANCEL to abort a pending INVITE before a final response arrives (1001 and 1003 reply 200 OK to CANCEL + 487 Request Terminated to INVITE). BYE is used only after a dialog is confirmed with 200 OK."
+        },
+        {
+          "id": "m4-devil",
+          "kind": "adversarial",
+          "title": "Devil's Advocate (L5): Why Keep a Proxy If B2BUA Can Do Everything?",
+          "prompt": "A B2BUA gives you topology hiding, IVR, recording, transcoding, and clean billing. So why do production VoIP systems still deploy a SIP Proxy (like Kamailio) in front of a B2BUA pool instead of pointing all phones directly at one big B2BUA?",
+          "probes": [
+            "Compare per-call memory/CPU and failure blast radius: what happens when 10,000 phones re-REGISTER every 60 seconds or a single monolithic B2BUA needs a kernel reboot?",
+            "Decoupling stateless/lightweight edge routing from stateful media/call apps lets you scale and drain B2BUAs cleanly."
+          ],
+          "reveal": "B2BUAs are stateful application/media servers (heavy per call). Fronting them with a lightweight SIP Proxy (Kamailio/OpenSIPS) isolates public attacks, absorbs high-CPS signaling, handles TLS/NAT edge routing, and distributes calls horizontally across B2BUAs."
+        }
+      ],
+      "spaced_review": {
+        "prompt": "In a CDR row, a call rings for 14 seconds, is answered, and lasts 42 seconds of conversation before hangup. What are `duration` and `billsec` — and what are they if nobody answers after 14 seconds?",
+        "reveal": "Answered: duration = 56 s (end - start) and billsec = 42 s (end - answer). Unanswered: duration = 14 s, answer_time = NULL, and billsec = 0."
+      }
+    },
+    {
+      "id": "m5-pbx-call-control",
+      "num": "05",
+      "act": "Act III · Building a SIP PBX",
+      "short_title": "PBX Call Control",
+      "title": "Early Media, Hold, Transfers, IVR & Mix-Minus Conferencing",
+      "site_page": "site/modules/05-pbx-call-control.html",
+      "href": "modules/05-pbx-call-control.html",
+      "python_lab": "labs/05-mini-b2bua-pbx",
+      "lab_cmd": "make lab-05",
+      "extra_labs": [],
+      "rfcs": [
+        "RFC 3262",
+        "RFC 3960",
+        "RFC 3515",
+        "RFC 3891",
+        "RFC 6337"
+      ],
+      "summary": "183 Session Progress + PRACK, Hold re-INVITE + Music on Hold, Blind & Attended REFER transfers, IVR/ACD queues, and mix-minus audio mixing.",
+      "lab_challenge": "In the B2BUA Call-Control State Machine Player, step completely through Attended Transfer (Bridge Swap) and 3-Party Mix-Minus Conference, verifying how Leg B1 connects to Leg B2 and how each participant receives sum-minus-self.",
+      "done_when": "Can trace SDP attributes during Hold/Resume, distinguish Blind vs Attended transfer at the B2BUA bridge level, explain 183 + PRACK vs 180, and explain mix-minus audio conferencing.",
+      "checks": [
+        {
+          "id": "m5-predict",
+          "kind": "predict",
+          "title": "Predict: Attended Transfer Inside a B2BUA Bridge",
+          "prompt": "Alice holds Bob (Call 1: Leg A1 <-> Leg B1), dials Charlie to confirm (Call 2: Leg A2 <-> Leg B2), then clicks 'Complete Transfer'. Why does the B2BUA PBX NOT need to place a brand-new INVITE to Charlie or Bob?",
+          "probes": [
+            "Look at the PBX RTP Media Bridge right before Alice hits Complete Transfer: is Bob already connected to the PBX? Is Charlie already connected to the PBX?",
+            "Since the B2BUA terminates Leg B1 and Leg B2 independently, what happens when the bridge cross-connects B1 directly to B2 and releases A1 and A2?"
+          ],
+          "reveal": "Because a B2BUA anchors every leg independently, an attended transfer (via REFER with Replaces, RFC 3891) simply unholds Bob, cross-connects Leg B1 <-> Leg B2 inside the media bridge (sending re-INVITE only if codec/display updates are needed), and tears down Alice's Leg A1 and A2."
+        },
+        {
+          "id": "m5-recall",
+          "kind": "recall",
+          "title": "Mechanism: Modern SIP Hold & Music on Hold",
+          "prompt": "When Alice presses Hold on a modern RFC 6337 SIP phone, what SDP direction attribute does her re-INVITE send to the PBX, and what does the PBX do on Leg B toward Bob?",
+          "probes": [
+            "Check the SDP direction keywords: sendrecv is normal two-way audio. When Alice stops listening to Bob while keeping RTCP alive, what direction does she offer?",
+            "And why does Bob hear Music on Hold instead of dead silence when the PBX acts as a B2BUA?"
+          ],
+          "reveal": "Modern SIP Hold (RFC 6337) sends a re-INVITE with a=sendonly (replacing legacy c=IN IP4 0.0.0.0, which broke RTCP). The B2BUA answers a=recvonly on Leg A, unbridges Alice, and feeds a local Music on Hold RTP stream into Leg B."
+        },
+        {
+          "id": "m5-devil",
+          "kind": "adversarial",
+          "title": "Devil's Advocate (L5): Why Naive Audio Mixing Ruins Conferences",
+          "prompt": "You code a 3-party PBX conference mixer (Alice, Bob, Charlie) by decoding all three G.711 streams to linear PCM, summing Mix = A + B + C once, re-encoding it, and broadcasting Mix to all three phones. Why do users hang up in 2 seconds?",
+          "probes": [
+            "Trace Alice's voice: she speaks -> network + jitter buffer (~120 ms) -> your mixer adds A + B + C -> network back (~120 ms) -> Alice's earpiece plays A back to Alice 240 ms after she spoke.",
+            "What happens to human speech and conference speakerphones when your own voice comes back delayed by 200 ms?"
+          ],
+          "reveal": "Broadcasting a single sum A + B + C echoes every participant's own voice back after round-trip delay, causing speech disruption and acoustic howl. Conference MCUs use mix-minus: compute total sum S, then output S - X_i to each participant i."
+        }
+      ],
+      "spaced_review": {
+        "prompt": "Why do telecom carriers enforce strict timeouts or one-way media rules on `183 Session Progress` (Early Media) before `200 OK`?",
+        "reveal": "Billing begins at 200 OK (ISUP ANM). Carriers restrict 183 Early Media (usually downstream-only announcements + short timeout) to prevent toll-bypass fraud where two parties converse for free before answering."
+      }
+    },
+    {
+      "id": "m6-pstn-trunks-webrtc",
+      "num": "06",
+      "act": "Act IV · Interconnect, Security & Scale",
+      "short_title": "PSTN Trunks & WebRTC",
+      "title": "SIP Trunks, E.164, STIR/SHAKEN, WebRTC & Voice AI Bridges",
+      "site_page": "site/modules/06-pstn-trunks-webrtc.html",
+      "href": "modules/06-pstn-trunks-webrtc.html",
+      "python_lab": "labs/06-edge-security-scale",
+      "lab_cmd": "make lab-06",
+      "extra_labs": [],
+      "rfcs": [
+        "ITU-T E.164",
+        "RFC 7118",
+        "RFC 5764",
+        "RFC 8224 / 8225"
+      ],
+      "summary": "Connecting internal PBXs to global PSTN via SIP Trunks, DIDs, STIR/SHAKEN anti-spoofing, WebRTC WSS + DTLS-SRTP translation, and Voice AI SIP gateways.",
+      "lab_challenge": "In the Edge Protocol Translator, configure a Browser WebRTC Agent calling a PSTN Mobile (+62...) and verify all 4 boundary translations (WSS->TLS, DTLS-SRTP->RTP/SRTP, Opus->G.711, Ext->E.164 + STIR Attestation A).",
+      "done_when": "Can trace every protocol translation between a WebRTC browser and a PSTN phone, contrast SDES vs DTLS-SRTP security properties, and explain STIR/SHAKEN A/B/C attestation levels.",
+      "checks": [
+        {
+          "id": "m6-predict",
+          "kind": "predict",
+          "title": "Predict: Why WebRTC Forbids SDES-SRTP Even Over TLS/WSS",
+          "prompt": "Your SIP signaling from a browser already uses TLS (wss://, RFC 7118). Why does WebRTC still forbid sending media keys inside SDP (a=crypto:, SDES-SRTP) and mandate DTLS-SRTP (a=fingerprint:)?",
+          "probes": [
+            "Remember TLS on SIP/WSS is hop-by-hop: the WebSocket server, edge proxy, and any SIP logging system decrypt the SIP/SDP text to route it.",
+            "If the media decryption key sits inside SDP a=crypto:, can any SIP proxy or SIP trace archive decrypt recorded RTP audio later? How does DTLS-SRTP avoid putting the session key in SDP?"
+          ],
+          "reveal": "SDES puts raw SRTP master keys inside SDP text, exposing media keys to every signaling hop and SIP log with no forward secrecy. DTLS-SRTP puts only a certificate hash (a=fingerprint) in SDP and runs an ephemeral Diffie-Hellman DTLS handshake directly on the media path."
+        },
+        {
+          "id": "m6-recall",
+          "kind": "recall",
+          "title": "Mechanism: STIR/SHAKEN Attestation Levels (A, B, C)",
+          "prompt": "When an originating carrier signs an outbound call's Identity PASSporT JWT (RFC 8224/8225), what exact proof earns Attestation A (Full) versus Attestation B (Partial) and C (Gateway)?",
+          "probes": [
+            "STIR/SHAKEN fights Caller-ID spoofing: think of two separate facts a carrier must prove — (1) who initiated the call on their network, and (2) whether that customer is actually authorized to display that phone number.",
+            "If a verified enterprise customer presents a number purchased from a DIFFERENT carrier that your carrier cannot verify, which attestation level must your carrier sign?"
+          ],
+          "reveal": "Attestation A (Full): carrier knows the customer AND confirms right-to-use the E.164 calling number. Attestation B (Partial): carrier knows the customer, not number ownership. Attestation C (Gateway): carrier received the call from an external gateway without authenticating the origin customer."
+        },
+        {
+          "id": "m6-devil",
+          "kind": "adversarial",
+          "title": "Devil's Advocate (L5): Connecting an AI Voice Agent to a SIP Trunk",
+          "prompt": "You connect an AI Voice Agent (STT -> LLM -> TTS) to PSTN callers via your SIP PBX. Why can't you simply treat the AI turn like an HTTP request-response webhook, and what two telephony mechanisms must your SIP-to-AI bridge preserve?",
+          "probes": [
+            "What happens while the AI is speaking a 6-second reply and the human caller says 'Wait, stop — transfer me to billing'?",
+            "And once the AI decides to escalate to a human agent at extension 1005, which SIP/B2BUA primitive hands the caller off without dropping the PSTN trunk call?"
+          ],
+          "reveal": "A Voice AI SIP bridge (e.g., LiveKit SIP, Asterisk AudioSocket, FreeSWITCH ESL) must continuously stream bidirectional 20 ms audio frames with real-time VAD barge-in buffer cancellation AND maintain full B2BUA SIP control for RFC 4733 DTMF capture and seamless warm/blind transfer (REFER / bridge swap) to humans."
+        }
+      ],
+      "spaced_review": {
+        "prompt": "A browser running SIP.js connects to your PBX over `wss://pbx.example.com:8089/ws`. Why is an edge translator like RTPEngine required before bridging that call to a legacy desk phone or PSTN SIP trunk?",
+        "reveal": "WebRTC browsers require WSS, ICE, DTLS-SRTP, RTCP-mux, and Opus; traditional SIP trunks/phones speak UDP/TLS SIP, plain RTP or SDES-SRTP, and G.711. An edge gateway (Kamailio + RTPEngine or FreeSWITCH/SBC) bridges every mismatched layer."
+      }
+    },
+    {
+      "id": "m7-security-scale",
+      "num": "07",
+      "act": "Act IV · Interconnect, Security & Scale",
+      "short_title": "Security, SBC & Scale",
+      "title": "Hardening & Scaling a Production SIP PBX (Kamailio + RTPEngine + B2BUA)",
+      "site_page": "site/modules/07-security-and-scale.html",
+      "href": "modules/07-security-and-scale.html",
+      "python_lab": "labs/06-edge-security-scale",
+      "lab_cmd": "make lab-06",
+      "extra_labs": [],
+      "rfcs": [
+        "RFC 3263",
+        "Kamailio / RTPEngine / HEP3"
+      ],
+      "summary": "Stopping SIPVicious toll fraud, SBC defense-in-depth, separating Kamailio + kernel RTPEngine + FreeSWITCH/Asterisk pools, HA failover, and HOMER/HEP observability.",
+      "lab_challenge": "In the Production PBX Capacity & Failure Simulator, trigger a SIPVicious flood AND a B2BUA Node crash at 2,000 concurrent calls — then enable Edge SBC + Rate Limiting + Kernel RTPEngine + Passthrough to bring fraud risk to Low and CPU under 75%.",
+      "done_when": "Can sketch the Kamailio + RTPEngine + B2BUA + Redis/Postgres stack, defend 5 toll-fraud mitigations, explain what survives a proxy vs media-server crash, and explain how Call-ID correlation works across B2BUA legs in HOMER/HEP.",
+      "checks": [
+        {
+          "id": "m7-predict",
+          "kind": "predict",
+          "title": "Predict: Edge Proxy Restarts for 3 Seconds During 1,200 Active Calls",
+          "prompt": "Your architecture uses Kamailio (Edge Proxy) + RTPEngine (Media Relay) + FreeSWITCH (B2BUA Pool). Kamailio crashes and restarts for 3 seconds while 1,200 calls are mid-conversation. What happens to active voice audio during those 3 seconds, and what happens if a user hangs up right then?",
+          "probes": [
+            "Check the plane split: does Kamailio EVER forward RTP audio packets during an active conversation?",
+            "If RTPEngine keeps forwarding RTP uninterrupted, what happens to a BYE sent during a 3-second proxy hiccup under RFC 3261 UDP retransmission (Timer E: 0.5s, 1s, 2s...)?"
+          ],
+          "reveal": "Separating signaling (Kamailio) from media (RTPEngine/B2BUA) means brief signaling proxy restarts do NOT cut live voice audio. New calls fail over via DNS SRV/VRRP, and mid-call BYEs retransmit cleanly under RFC 3261 timers until the proxy recovers."
+        },
+        {
+          "id": "m7-recall",
+          "kind": "recall",
+          "title": "Mechanism: Stopping $10,000 International Toll Fraud",
+          "prompt": "Within 10 minutes of exposing UDP port 5060 on a new cloud PBX, automated SIPVicious bots discover extension 1001 has password 1001 and blast 80 simultaneous calls to premium international numbers. Which layered defenses actually stop this class of attack?",
+          "probes": [
+            "Wait: even if one control slips (say one user's softphone credential leaks on a laptop), which PBX dialplan and carrier controls cap the financial blast radius?",
+            "Think in layers: edge rate limiting (pike), credential strength, dialplan geo-restrictions, concurrency caps, and carrier credit limits."
+          ],
+          "reveal": "No single switch stops toll fraud. Production PBXs combine strong random credentials, SBC flood rate-limiting (pike/fail2ban), TLS + trunk IP ACLs, strict dialplan country allowlists, per-extension channel caps, and hard carrier spend ceilings."
+        },
+        {
+          "id": "m7-devil",
+          "kind": "adversarial",
+          "title": "Devil's Advocate (L5): Why Kernel RTPEngine CPU Spikes 15x on Transcoding",
+          "prompt": "Your RTPEngine node effortlessly relays 2,500 G.711-to-G.711 calls at < 8% CPU thanks to its Linux kernel module (xt_RTPENGINE). Then you enable Opus-to-G.711 transcoding for 500 WebRTC callers and CPU pegs at 95%. Why did kernel forwarding stop helping?",
+          "probes": [
+            "What does passthrough media relay actually do to an RTP packet? (Rewrite IP/UDP/SRTP headers and forward in kernel space without decoding audio.)",
+            "When Caller speaks Opus (48 kHz compressed) and Callee only speaks G.711 (8 kHz PCM), can the kernel forward raw bytes untouched?"
+          ],
+          "reveal": "In passthrough mode, xt_RTPENGINE rewrites IP/UDP headers (and SRTP) directly in Linux kernel space with zero user-space copies. Transcoding forces every 20 ms audio frame into user-space DSP decode -> resample -> encode, raising CPU cost by ~10-20x."
+        }
+      ],
+      "spaced_review": {
+        "prompt": "In a Kamailio + FreeSWITCH deployment monitored by HOMER/HEP, Leg A and Leg B have DIFFERENT `Call-ID` headers. How do engineers see both legs stitched together in one call ladder?",
+        "reveal": "Because a B2BUA creates a new Call-ID for Leg B, production stacks inject a correlation header (commonly X-CID or X-Correlation-ID) holding Leg A's Call-ID so HOMER/HEP stitches the full end-to-end ladder."
+      }
+    }
+  ],
+  "diagnostic": [
+    {
+      "id": "diag-1",
+      "target_modules": [
+        "m0-copper-packets"
+      ],
+      "prompt": "Traditional phone lines sample speech at 8,000 Hz (64 kbps G.711), and VoIP sends audio in 20 ms UDP packets instead of TCP. Why 8 kHz and why UDP?"
+    },
+    {
+      "id": "diag-2",
+      "target_modules": [
+        "m1-sip-signaling"
+      ],
+      "prompt": "In a SIP call through a proxy, what distinguishes `Via`, `Record-Route`, and `Contact` — and why does a bad `Contact` IP often kill the call at 32 seconds?"
+    },
+    {
+      "id": "diag-3",
+      "target_modules": [
+        "m2-sdp-rtp-quality"
+      ],
+      "prompt": "Why do keypad tones (DTMF) break when sent as raw audio over compressed codecs like G.729 or low-bitrate Opus, and how does RFC 4733 solve it?"
+    },
+    {
+      "id": "diag-4",
+      "target_modules": [
+        "m3-nat-traversal"
+      ],
+      "prompt": "A phone behind home NAT calls a cloud PBX: the PBX hears the caller, but the caller hears silence. Which field inside SIP caused this, and how does Symmetric RTP fix it?"
+    },
+    {
+      "id": "diag-5",
+      "target_modules": [
+        "m4-proxy-vs-b2bua",
+        "m5-pbx-call-control"
+      ],
+      "prompt": "Why must a full-featured PBX (IVR, Hold music, Call Recording, Attended Transfer) act as a B2BUA instead of a pure SIP Proxy?"
+    },
+    {
+      "id": "diag-6",
+      "target_modules": [
+        "m6-pstn-trunks-webrtc",
+        "m7-security-scale"
+      ],
+      "prompt": "Why do production stacks put Kamailio + RTPEngine in front of FreeSWITCH/Asterisk, and why does WebRTC mandate DTLS-SRTP over SDES-SRTP?"
+    }
+  ],
+  "final_exam": {
+    "title": "Final Mixed Assessment & 2 a.m. Production Incident",
+    "pass_threshold": "8/9 including the 2 a.m. incident capstone",
+    "capstone": "A customer's browser WebRTC agent (WSS + Opus + DTLS-SRTP) calls a PSTN mobile (+62...) via Kamailio + RTPEngine + FreeSWITCH + SIP Trunk. Symptoms: (1) mobile hears agent, agent hears silence; (2) IVR keypad digits fail; (3) call disconnects at 32.0 s. Isolate every broken layer, prescribe the exact config fixes, and defend under adversarial follow-ups."
+  }
+}

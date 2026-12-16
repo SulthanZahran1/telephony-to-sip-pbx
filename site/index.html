@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Telephony to SIP PBX — Visual Socratic Curriculum</title>
+  <meta name="description" content="Eight visual-explainer modules, eight local browser instruments, six Python stdlib SIP PBX labs, and a strict Socratic tutor from copper voice to carrier-scale SIP PBX." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/ve-paper.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark" aria-hidden="true">SIP</span>
+        <span>Telephony to SIP PBX</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-sub">Visual Socratic Path</span>
+      </a>
+      <nav class="header-nav" aria-label="Primary navigation">
+        <a class="nav-link" href="./index.html" aria-current="page">Overview</a>
+        <a class="nav-link" href="./tutor.html">Socratic Workbench</a>
+        <a class="nav-link" href="#modules">Modules</a>
+        <a class="nav-link" href="#python-labs">Python Labs</a>
+        <a class="skill-pill" href="./tutor.html">
+          <span class="skill-pill-dot" aria-hidden="true"></span>
+          <span data-skill-pill>Mastery 0% (0/8)</span>
+        </a>
+        <button class="btn-ghost" type="button" data-theme-toggle aria-pressed="false">Dark Ink</button>
+      </nav>
+    </div>
+  </header>
+
+  <nav class="ve-toc" aria-label="Page sections">
+    <div class="ve-toc-inner">
+      <div class="ve-toc-links">
+        <a href="#answer">The Architecture</a>
+        <a href="#skill-map">Skill Map</a>
+        <a href="#modules">Eight Modules</a>
+        <a href="#wireguard-bridge">Networking Bridge</a>
+        <a href="#python-labs">Python PBX Labs</a>
+      </div>
+      <span class="pos">1 / 5</span>
+    </div>
+  </nav>
+
+  <main class="page-shell">
+    <!-- FIRST VIEWPORT = THE ANSWER -->
+    <header id="answer">
+      <div class="eyebrow">Visual-Explainer Socratic Curriculum · Paper Edition</div>
+      <h1>A phone call splits <span class="num">signaling</span> from <span class="num">voice</span> — a SIP PBX owns both.</h1>
+      <p class="lead">
+        From copper 8&nbsp;kHz voice loops to a horizontally scaled <b>Kamailio + RTPEngine + B2BUA</b> softswitch. Predict the wire outcome first, run the browser instrument, build the Python mechanism, and defend edge cases under Socratic pressure.
+      </p>
+      <div class="meta-line">
+        <span>8 visual modules</span>
+        <span>8 local JS instruments</span>
+        <span>6 Python stdlib PBX labs</span>
+        <span>0 runtime API calls</span>
+      </div>
+      <div class="btn-row" style="margin-top: 1.25rem;">
+        <a class="btn-primary" href="./tutor.html#diagnostic">Start 6-Question Diagnostic &rarr;</a>
+        <a class="btn" href="./modules/00-copper-to-packets.html">Jump to Module 00</a>
+        <a class="btn" href="./tutor.html">Open Socratic Workbench</a>
+      </div>
+    </header>
+
+    <!-- HERO MECHANISM FIGURE (Show, Don't Tell) -->
+    <figure class="ve-figure" aria-label="End-to-end SIP PBX split between control signaling and media audio">
+      <div class="ve-frame">
+        <div class="ve-frame-head">
+          <span class="ve-frame-title">The two-plane anatomy of a modern SIP PBX call</span>
+          <span class="ve-frame-meta">Hover any component · dashed = SIP signaling · solid = RTP 20 ms media</span>
+        </div>
+        <div class="ve-stage">
+          <svg viewBox="0 0 960 368" role="img" aria-label="Architecture showing Caller behind NAT talking SIP to Edge Proxy and B2BUA, and RTP through Media Bridge to Callee or PSTN">
+            <defs>
+              <marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
+              </marker>
+            </defs>
+
+            <!-- Trust Zones -->
+            <rect class="ve-bnd" x="14" y="16" width="218" height="308" rx="6" />
+            <text class="ve-bnd-t" x="26" y="35">Caller LAN / NAT</text>
+
+            <rect class="ve-bnd" x="256" y="16" width="448" height="308" rx="6" />
+            <text class="ve-bnd-t" x="268" y="35">Production SIP PBX Boundary (Edge + Core)</text>
+
+            <rect class="ve-bnd" x="728" y="16" width="218" height="308" rx="6" />
+            <text class="ve-bnd-t" x="740" y="35">Callee / PSTN Carrier</text>
+
+            <!-- Signaling Edges (Control Plane, dashed) -->
+            <path id="p-sig-a" class="ve-e is-sig is-info" data-ref="sip-plane" data-flow="ve-dot-sig" data-every="1150"
+                  d="M 186 90 L 284 90" style="color:var(--info)" marker-end="url(#ah)" />
+            <text x="235" y="79" text-anchor="middle" font-size="11" class="mono">INVITE + SDP</text>
+
+            <path id="p-sig-core" class="ve-e is-sig is-hot" data-ref="sip-plane b2bua" data-flow="ve-dot-hot" data-every="1250"
+                  d="M 424 90 L 516 90" style="color:var(--accent)" marker-end="url(#ah)" />
+            <text x="470" y="79" text-anchor="middle" font-size="11" class="mono">Leg A &rarr; B</text>
+
+            <path id="p-sig-b" class="ve-e is-sig is-info" data-ref="sip-plane trunk" data-flow="ve-dot-sig" data-every="1150"
+                  d="M 672 90 L 760 90" style="color:var(--info)" marker-end="url(#ah)" />
+            <text x="716" y="79" text-anchor="middle" font-size="11" class="mono">E.164 Trunk</text>
+
+            <!-- Control links: Edge Proxy -> Registrar, B2BUA -> Media Bridge -->
+            <path class="ve-e is-sig" data-ref="registrar" d="M 355 126 L 355 158" style="color:var(--border-bright)" marker-end="url(#ah)" />
+            <text x="365" y="146" font-size="10.5" class="mono dim">401 auth + AoR</text>
+
+            <path class="ve-e is-sig" data-ref="rtp-bridge b2bua" d="M 594 126 L 594 236" style="color:var(--border-bright)" marker-end="url(#ah)" />
+            <text x="604" y="186" font-size="10.5" class="mono dim">alloc ports / SDP</text>
+
+            <!-- Media Plane (RTP, solid green flow — unobstructed lane at y=274) -->
+            <path id="p-rtp-a" class="ve-e is-ok" data-ref="rtp-plane rtp-bridge" data-flow="ve-dot-rtp" data-every="480"
+                  d="M 186 274 L 512 274" style="color:var(--ok)" marker-end="url(#ah)" />
+            <text x="348" y="262" text-anchor="middle" font-size="11" class="mono">RTP / SRTP · 50 pkt/s (20 ms)</text>
+
+            <path id="p-rtp-b" class="ve-e is-ok" data-ref="rtp-plane rtp-bridge trunk" data-flow="ve-dot-rtp" data-every="480"
+                  d="M 672 274 L 760 274" style="color:var(--ok)" marker-end="url(#ah)" />
+            <text x="716" y="262" text-anchor="middle" font-size="11" class="mono">G.711 / Opus</text>
+
+            <!-- Nodes -->
+            <g class="ve-n" data-ref="sip-plane rtp-plane">
+              <rect class="box" x="34" y="56" width="152" height="68" rx="6" />
+              <text x="110" y="84" text-anchor="middle" font-size="13.5" font-weight="600">SIP / WebRTC UA</text>
+              <text x="110" y="103" text-anchor="middle" font-size="11" class="mono dim">192.168.1.50 (NAT)</text>
+            </g>
+
+            <g class="ve-n" data-ref="rtp-plane">
+              <rect class="box" x="34" y="240" width="152" height="68" rx="6" />
+              <text x="110" y="268" text-anchor="middle" font-size="13.5" font-weight="600">NAT Receptionist</text>
+              <text x="110" y="287" text-anchor="middle" font-size="11" class="mono dim">rport + Sym RTP / ICE</text>
+            </g>
+
+            <g class="ve-n" data-ref="sip-plane registrar">
+              <rect class="box" x="286" y="56" width="138" height="70" rx="6" />
+              <text x="355" y="84" text-anchor="middle" font-size="13.5" font-weight="600">Edge SBC / Proxy</text>
+              <text x="355" y="103" text-anchor="middle" font-size="11" class="mono dim">Kamailio · TLS/WSS</text>
+            </g>
+
+            <g class="ve-n" data-ref="registrar">
+              <rect class="box" x="286" y="160" width="138" height="58" rx="6" />
+              <text x="355" y="185" text-anchor="middle" font-size="13" font-weight="600">Registrar + CDR</text>
+              <text x="355" y="203" text-anchor="middle" font-size="11" class="mono dim">Redis TTL + SQL</text>
+            </g>
+
+            <g class="ve-n is-key" data-ref="b2bua sip-plane">
+              <rect class="box" x="516" y="56" width="156" height="70" rx="6" />
+              <text x="594" y="84" text-anchor="middle" font-size="13.5" font-weight="600">B2BUA Core</text>
+              <text x="594" y="103" text-anchor="middle" font-size="11" class="mono dim">Dialplan · Hold · REFER</text>
+            </g>
+
+            <g class="ve-n is-ok" data-ref="rtp-bridge rtp-plane">
+              <rect class="box" x="516" y="240" width="156" height="68" rx="6" />
+              <text x="594" y="268" text-anchor="middle" font-size="13.5" font-weight="600">RTP Media Bridge</text>
+              <text x="594" y="287" text-anchor="middle" font-size="11" class="mono dim">RTPEngine · Mix-Minus</text>
+            </g>
+
+            <g class="ve-n" data-ref="trunk sip-plane">
+              <rect class="box" x="762" y="56" width="166" height="68" rx="6" />
+              <text x="845" y="84" text-anchor="middle" font-size="13.5" font-weight="600">ITSP SIP Trunk</text>
+              <text x="845" y="103" text-anchor="middle" font-size="11" class="mono dim">STIR/SHAKEN · ISUP</text>
+            </g>
+
+            <g class="ve-n" data-ref="trunk rtp-plane">
+              <rect class="box" x="762" y="240" width="166" height="68" rx="6" />
+              <text x="845" y="268" text-anchor="middle" font-size="13.5" font-weight="600">PSTN / Desk Phone</text>
+              <text x="845" y="287" text-anchor="middle" font-size="11" class="mono dim">8 kHz G.711 · 160 B</text>
+            </g>
+
+            <!-- Dimension rail: latency budget -->
+            <g class="ve-dim is-key">
+              <line x1="110" y1="350" x2="845" y2="350" />
+              <line x1="106" y1="354" x2="114" y2="346" />
+              <line x1="841" y1="354" x2="849" y2="346" />
+              <text x="478" y="342" text-anchor="middle" font-size="11.5" class="mono">ITU-T G.114 mouth-to-ear target &le; 150 ms one-way</text>
+            </g>
+
+            <g class="ve-dots"></g>
+          </svg>
+        </div>
+        <div class="kpis">
+          <div class="kpi">
+            <span class="kpi-label">Voice Frame</span>
+            <span class="kpi-val">20 ms</span>
+            <span class="kpi-sub">50 RTP packets/s</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">G.711 Wire</span>
+            <span class="kpi-val">80 kbps</span>
+            <span class="kpi-sub">160 B + 40 B hdr</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">SIP Drop Wall</span>
+            <span class="kpi-val is-accent">32.0 s</span>
+            <span class="kpi-sub">64 &times; T1 missing ACK</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Target Delay</span>
+            <span class="kpi-val is-ok">&le; 150 ms</span>
+            <span class="kpi-sub">ITU-T G.114 good</span>
+          </div>
+        </div>
+      </div>
+      <figcaption>
+        <span class="fig-n">Fig. 1</span>
+        <span>
+          <span class="term" data-ref="sip-plane">SIP signaling</span> sets up, transfers, and tears down dialogs through the
+          <span class="term" data-ref="registrar">Registrar</span> and <span class="term" data-ref="b2bua">B2BUA Core</span>, while
+          <span class="term" data-ref="rtp-plane">RTP voice packets</span> flow continuously through the
+          <span class="term" data-ref="rtp-bridge">Media Bridge</span> out to the <span class="term" data-ref="trunk">PSTN trunk</span>.
+        </span>
+      </figcaption>
+    </figure>
+
+    <!-- LIVE SKILL MAP -->
+    <section id="skill-map" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Progress Tracker</span>
+        <h2>Earn levels 0 to 5 through predictions, live labs, and cold recall</h2>
+      </div>
+      <div class="prose">
+        <p>
+          Levels are never given for reading prose. Diagnostic placement caps at <code>2/5</code>; reaching <code>4/5</code> (independent) requires passing the module's Socratic checks plus its live browser lab, and <code>5/5</code> requires defending the Devil's Advocate edge case.
+        </p>
+      </div>
+      <div data-skill-map data-path-prefix="./"></div>
+    </section>
+
+    <!-- EIGHT MODULES DIRECTORY -->
+    <section id="modules" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Curriculum Spine</span>
+        <h2>Eight modules following the exact walls you hit building a SIP PBX</h2>
+      </div>
+      <div class="prose">
+        <p>
+          Work through the modules in order. Each chapter starts with a concrete production failure, grounds it in an everyday analogy before introducing RFC terms, lets you test the mechanism in a local visual instrument, and finishes with Socratic checks.
+        </p>
+      </div>
+      <div id="module-directory" class="module-list"></div>
+    </section>
+
+    <!-- NETWORKING BRIDGE FROM WIREGUARD-TO-TAILSCALE -->
+    <section id="wireguard-bridge" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Mental-Model Bridge</span>
+        <h2>Already studied WireGuard to Tailscale? You know half of VoIP already</h2>
+      </div>
+      <div class="reading-grid">
+        <div class="prose">
+          <p>
+            Telephony looks intimidating because its vocabulary dates back to 1970s copper exchanges and 1990s IETF drafts. Underneath the acronyms, every hard VoIP problem is the exact same packet-networking physics you already saw in NAT traversal and mesh VPNs.
+          </p>
+        </div>
+        <aside class="margin-note">
+          <span class="mn-title">Self-Contained Path</span>
+          Every module introduces its own everyday analogy from scratch — this table is simply a shortcut if you previously completed <code>wireguard-to-tailscale</code>.
+        </aside>
+      </div>
+      <div class="table-wrap">
+        <table class="ve-table">
+          <thead>
+            <tr>
+              <th>Networking Intuition</th>
+              <th>Telephony / SIP PBX Mechanism</th>
+              <th>Where You Master It</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Control Plane vs Data Plane</td>
+              <td><strong>SIP</strong> negotiates sessions; <strong>RTP</strong> streams 20&nbsp;ms voice packets on separate UDP ports.</td>
+              <td><a href="./modules/01-sip-signaling.html">Module 01</a> &amp; <a href="./modules/02-sdp-rtp-quality.html">02</a></td>
+            </tr>
+            <tr>
+              <td>Postcards (UDP) vs Phone Calls (TCP)</td>
+              <td>RTP refuses TCP retries — waiting 200&nbsp;ms for a lost syllable stalls live human speech.</td>
+              <td><a href="./modules/00-copper-to-packets.html">Module 00</a> &amp; <a href="./modules/02-sdp-rtp-quality.html">02</a></td>
+            </tr>
+            <tr>
+              <td>NAT Receptionist + Sticky Notes</td>
+              <td>Router translates outer IP/UDP, <em>not</em> SDP <code>c=IN IP4 192.168.x.x</code> &rarr; one-way audio until <code>rport</code> + Symmetric RTP.</td>
+              <td><a href="./modules/03-nat-traversal.html">Module 03</a></td>
+            </tr>
+            <tr>
+              <td>Hard Symmetric (EDM) NAT + DERP Relay</td>
+              <td>Raw STUN breaks behind Symmetric NAT; <strong>TURN</strong> or <strong>RTPEngine</strong> anchors audio reliably.</td>
+              <td><a href="./modules/03-nat-traversal.html">Module 03</a></td>
+            </tr>
+            <tr>
+              <td>Tailnet Lock Ed25519 Signature</td>
+              <td><strong>STIR/SHAKEN PASSporT</strong> signs outbound E.164 Caller ID so carriers prove number ownership.</td>
+              <td><a href="./modules/06-pstn-trunks-webrtc.html">Module 06</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SIX PYTHON STDLIB LABS -->
+    <section id="python-labs" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Build the Mechanism</span>
+        <h2>Six runnable Python 3.11+ standard-library SIP PBX labs</h2>
+      </div>
+      <div class="prose">
+        <p>
+          Reading a call ladder builds recognition; implementing the parser, digest challenge, RTP jitter buffer, NAT latch, and B2BUA media bridge builds instinct. Run <code>make all</code> or <code>make test</code> locally with zero external packages.
+        </p>
+      </div>
+      <div class="table-wrap">
+        <table class="ve-table">
+          <thead>
+            <tr>
+              <th>Lab</th>
+              <th>Modules</th>
+              <th>What You Build &amp; Verify</th>
+              <th>Command</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>01-sip-parser-fsm</code></td>
+              <td>M0–M1</td>
+              <td>RFC 3261 parser, Via/Record-Route/Contact routing, Timer A/B/G/H 32&nbsp;s drop FSM</td>
+              <td><code>make lab-01</code></td>
+            </tr>
+            <tr>
+              <td><code>02-registrar-digest</code></td>
+              <td>M1, M4</td>
+              <td>SIP Registrar with 401 MD5/SHA-256 Digest Auth and multi-contact TTL Location Store</td>
+              <td><code>make lab-02</code></td>
+            </tr>
+            <tr>
+              <td><code>03-rtp-jitter-dtmf</code></td>
+              <td>M0, M2</td>
+              <td>12-byte RFC 3550 binary RTP packer, G.711 &mu;-law companding, jitter estimator, RFC 4733 DTMF</td>
+              <td><code>make lab-03</code></td>
+            </tr>
+            <tr>
+              <td><code>04-nat-symmetric-rtp</code></td>
+              <td>M3</td>
+              <td>EIM vs EDM NAT simulation, one-way audio reproducer, <code>rport</code> + Symmetric RTP latch + TURN</td>
+              <td><code>make lab-04</code></td>
+            </tr>
+            <tr>
+              <td><code>05-mini-b2bua-pbx</code></td>
+              <td>M4–M5</td>
+              <td>In-memory B2BUA PBX: Leg A/B split, Dialplan, RTP bridge, Hold/MoH, Blind &amp; Attended REFER, Mix-Minus, CDRs</td>
+              <td><code>make lab-05</code></td>
+            </tr>
+            <tr>
+              <td><code>06-edge-security-scale</code></td>
+              <td>M6–M7</td>
+              <td>Edge SBC: pike flood rate-limiter, E.164 + STIR/SHAKEN validator, DNS SRV failover, HEP X-CID trace</td>
+              <td><code>make lab-06</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>Telephony to SIP PBX · Pure HTML/CSS/JS + Python 3 stdlib · Zero API calls</span>
+      <span><a href="./tutor.html">Socratic Workbench</a> · <a href="./modules/00-copper-to-packets.html">Start Module 00 &rarr;</a></span>
+    </div>
+  </footer>
+
+  <script src="./js/ve-kit.js"></script>
+  <script src="./js/curriculum-data.js"></script>
+  <script src="./js/socratic-engine.js"></script>
+  <script>
+    (() => {
+      const renderDirectory = () => {
+        const host = document.getElementById('module-directory');
+        if (!host || !window.TELEPHONY_CURRICULUM || !window.SocraticTutor) return;
+        const prog = window.SocraticTutor.loadProgress();
+        const st = window.SocraticTutor.overallStats(prog);
+        let lastAct = '';
+        const parts = [];
+        for (const m of window.TELEPHONY_CURRICULUM.modules) {
+          if (m.act !== lastAct) {
+            lastAct = m.act;
+            parts.push(`<div class="sec-label" style="padding:1.25rem 0 0.5rem;color:var(--accent);">${m.act}</div>`);
+          }
+          const entry = prog.modules[m.id];
+          const lvl = entry.level || 0;
+          const chip =
+            lvl >= 5
+              ? '<span class="chip" data-st="ok">5/5 Mastery</span>'
+              : lvl >= st.target
+              ? `<span class="chip" data-st="ok">${lvl}/5 Independent</span>`
+              : st.focus && st.focus.id === m.id
+              ? `<span class="chip" data-st="info">${lvl}/5 Focus</span>`
+              : `<span class="chip">${lvl}/5</span>`;
+          parts.push(`
+            <a class="module-item" href="./${m.href}">
+              <span class="mod-num">${m.num}</span>
+              <div>
+                <h3 class="mod-title">${m.title}</h3>
+                <p class="mod-desc">${m.summary}</p>
+              </div>
+              <div class="mod-meta">
+                ${chip}
+                <span class="chip">${m.rfcs[0]}</span>
+              </div>
+            </a>
+          `);
+        }
+        host.innerHTML = parts.join('');
+      };
+      document.addEventListener('DOMContentLoaded', renderDirectory);
+      window.addEventListener('socratic:updated', renderDirectory);
+    })();
+  </script>
+</body>
+</html>

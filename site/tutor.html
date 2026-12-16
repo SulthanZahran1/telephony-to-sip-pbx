@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Socratic Tutor Workbench — Telephony to SIP PBX</title>
+  <meta name="description" content="Diagnostic placement, live 0-5 skill map, strict one-question-at-a-time Socratic drills, spaced review queue, final mixed exam, and CLI progress sync." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/ve-paper.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark" aria-hidden="true">SIP</span>
+        <span>Telephony to SIP PBX</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-sub">Socratic Workbench</span>
+      </a>
+      <nav class="header-nav" aria-label="Primary navigation">
+        <a class="nav-link" href="./index.html">Overview</a>
+        <a class="nav-link" href="./tutor.html" aria-current="page">Socratic Workbench</a>
+        <a class="nav-link" href="./modules/00-copper-to-packets.html">Modules</a>
+        <a class="skill-pill" href="#skill-map">
+          <span class="skill-pill-dot" aria-hidden="true"></span>
+          <span data-skill-pill>Mastery 0% (0/8)</span>
+        </a>
+        <button class="btn-ghost" type="button" data-theme-toggle aria-pressed="false">Dark Ink</button>
+      </nav>
+    </div>
+  </header>
+
+  <nav class="ve-toc" aria-label="Workbench sections">
+    <div class="ve-toc-inner">
+      <div class="ve-toc-links">
+        <a href="#skill-map">Skill Map</a>
+        <a href="#diagnostic">Diagnostic</a>
+        <a href="#drill">Socratic Drill</a>
+        <a href="#review">Spaced Review</a>
+        <a href="#exam">Final Exam</a>
+        <a href="#sync">State &amp; CLI Sync</a>
+      </div>
+      <span class="pos">1 / 6</span>
+    </div>
+  </nav>
+
+  <main class="page-shell">
+    <header>
+      <div class="eyebrow">Strict Maieutic Protocol · Evidence Over Self-Report</div>
+      <h1>Socratic Tutor Workbench</h1>
+      <p class="lead">
+        One question at a time. No instant spoilers on wrong answers — only narrower probes that expose contradictions. Every level from <b>0 to 5</b> is earned across independent checks, live browser instruments, and spaced recall.
+      </p>
+    </header>
+
+    <section id="skill-map" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Mastery State</span>
+        <h2>Your live 0–5 skill map across all eight modules</h2>
+      </div>
+      <div id="wb-skill-map" data-skill-map data-path-prefix="./"></div>
+    </section>
+
+    <section id="diagnostic" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Step 1 · Placement</span>
+        <h2>Six-question diagnostic (zero hints until finished)</h2>
+      </div>
+      <div class="prose">
+        <p>
+          Answer honestly from memory without opening notes. During placement the tutor gives zero explanations. Placement caps at <code>2/5</code> so independent mastery (<code>4/5</code>) is always earned via live labs and Socratic checks.
+        </p>
+      </div>
+      <div id="wb-diagnostic"></div>
+    </section>
+
+    <section id="drill" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Step 2 · Teaching Loop</span>
+        <h2>Focused module drill with contradiction probes &amp; Devil's Advocate</h2>
+      </div>
+      <div class="btn-row" id="wb-drill-picker"></div>
+      <div id="wb-drill-host"></div>
+    </section>
+
+    <section id="review" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Step 3 · Retention</span>
+        <h2>Interleaved spaced review (miss drops level by 1)</h2>
+      </div>
+      <div class="prose">
+        <p>
+          Modules at level <code>2+</code> schedule reviews in 7 days (levels &lt; 4) or 21 days (levels 4–5). You can also run an unannounced cold review on any earned module right now; a miss lowers its level honestly so weak spots resurface.
+        </p>
+      </div>
+      <div id="wb-review"></div>
+    </section>
+
+    <section id="exam" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Step 4 · Capstone</span>
+        <h2>Final mixed exam &amp; 2 a.m. production incident</h2>
+      </div>
+      <div class="prose">
+        <p>
+          Covers all eight modules with fresh scenarios plus a multi-layer WebRTC-to-PSTN failure combining one-way audio, broken DTMF, and a 32-second disconnect. Pass threshold: <code>8 / 9</code> including the capstone incident.
+        </p>
+      </div>
+      <div id="wb-exam"></div>
+    </section>
+
+    <section id="sync" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">Portability</span>
+        <h2>Sync with Python CLI (<code>tutor/progress.json</code>) or paste into an AI tutor</h2>
+      </div>
+      <div class="split-2">
+        <div class="callout" style="max-width:none;">
+          <div><span class="chip" data-st="info">CLI JSON Sync</span></div>
+          <p>Download your browser progress as <code>tutor/progress.json</code> or import an updated file from <code>make tutor</code>. Both runtimes share the exact same schema.</p>
+          <div class="btn-row" style="margin-top:0.35rem;">
+            <button type="button" class="btn-primary" id="btn-export-json">Download progress.json</button>
+            <label class="btn" style="cursor:pointer;">
+              Import progress.json
+              <input type="file" id="input-import-json" accept="application/json,.json" hidden />
+            </label>
+            <button type="button" class="btn" id="btn-reset-progress">Reset All Progress</button>
+          </div>
+          <div id="sync-status" class="socratic-context" style="margin:0;"></div>
+        </div>
+        <div class="callout" style="max-width:none;">
+          <div><span class="chip" data-st="ok">AI Handoff Block</span></div>
+          <p>Paste this block into any chat model or Antigravity CLI session (<code>make tutor</code>) for live open-ended teach-back defense.</p>
+          <pre id="handoff-preview" class="ascii-map" style="max-height:220px;"></pre>
+          <div class="btn-row">
+            <button type="button" class="btn" id="btn-copy-handoff">Copy Handoff Block</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>Socratic Tutor Workbench · Synchronized with tutor/tutor.py</span>
+      <span><a href="./index.html">&larr; Back to Curriculum Overview</a></span>
+    </div>
+  </footer>
+
+  <script src="./js/ve-kit.js"></script>
+  <script src="./js/curriculum-data.js"></script>
+  <script src="./js/socratic-engine.js"></script>
+  <script>
+    (() => {
+      const esc = (s) => window.SocraticTutor.escapeHtml(s);
+
+      /* 1. Diagnostic Runner */
+      let diagIdx = 0;
+      let diagAnswers = {};
+      let diagActive = false;
+
+      const renderDiagnostic = () => {
+        const host = document.getElementById('wb-diagnostic');
+        const cur = window.TELEPHONY_CURRICULUM;
+        const prog = window.SocraticTutor.loadProgress();
+
+        if (!diagActive && prog.diagnostic_done) {
+          const st = window.SocraticTutor.overallStats(prog);
+          host.innerHTML = `
+            <div class="socratic-panel">
+              <div class="socratic-head">
+                <span class="sec-label">Diagnostic Complete</span>
+                <span class="chip" data-st="ok">Placed · Focus: ${st.focus ? st.focus.num + ' ' + st.focus.shortTitle : 'Final Exam'}</span>
+              </div>
+              <div class="socratic-body">
+                <p class="socratic-context" style="margin:0;">
+                  Your initial skill map is set. Recommended next step: ${
+                    st.focus
+                      ? `<a href="./${st.focus.href}">Module ${st.focus.num}: ${esc(st.focus.title)}</a>`
+                      : 'Take the Final Mixed Exam below.'
+                  }
+                </p>
+                <div class="btn-row">
+                  <button type="button" class="btn" id="btn-retake-diag">Retake Diagnostic</button>
+                </div>
+              </div>
+            </div>`;
+          host.querySelector('#btn-retake-diag').addEventListener('click', () => {
+            diagIdx = 0;
+            diagAnswers = {};
+            diagActive = true;
+            renderDiagnostic();
+          });
+          return;
+        }
+
+        const q = cur.diagnostic[diagIdx];
+        const opts = q.options
+          .map(
+            (o) => `
+            <button type="button" class="socratic-opt" data-diag-opt="${o.id}">
+              <span class="opt-key">${o.id.toUpperCase()}</span>
+              <span>${esc(o.text)}</span>
+            </button>`
+          )
+          .join('');
+
+        host.innerHTML = `
+          <div class="socratic-panel">
+            <div class="socratic-head">
+              <span class="sec-label">Diagnostic Question ${diagIdx + 1} of ${cur.diagnostic.length}</span>
+              <span class="chip" data-st="info">No hints during placement</span>
+            </div>
+            <div class="socratic-body">
+              <h3 class="socratic-q">${esc(q.prompt)}</h3>
+              <div class="socratic-options">${opts}</div>
+            </div>
+          </div>`;
+
+        host.querySelectorAll('[data-diag-opt]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            diagAnswers[q.id] = btn.dataset.diagOpt;
+            if (diagIdx < cur.diagnostic.length - 1) {
+              diagIdx += 1;
+              diagActive = true;
+              renderDiagnostic();
+            } else {
+              diagActive = false;
+              window.SocraticTutor.commitDiagnostic(diagAnswers);
+              renderAll();
+            }
+          });
+        });
+      };
+
+      /* 2. Focused Module Drill Picker */
+      let selectedDrillId = null;
+      const renderDrill = () => {
+        const cur = window.TELEPHONY_CURRICULUM;
+        const prog = window.SocraticTutor.loadProgress();
+        if (!selectedDrillId) {
+          const st = window.SocraticTutor.overallStats(prog);
+          selectedDrillId = st.focus ? st.focus.id : cur.modules[0].id;
+        }
+        const picker = document.getElementById('wb-drill-picker');
+        picker.innerHTML = cur.modules
+          .map((m) => {
+            const lvl = prog.modules[m.id].level || 0;
+            const pressed = m.id === selectedDrillId ? 'true' : 'false';
+            return `<button type="button" class="btn-toggle" aria-pressed="${pressed}" data-drill-mod="${m.id}">${m.num} ${esc(m.shortTitle)} (${lvl}/5)</button>`;
+          })
+          .join('');
+        picker.querySelectorAll('[data-drill-mod]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedDrillId = btn.dataset.drillMod;
+            renderDrill();
+          });
+        });
+        window.SocraticTutor.renderModuleSocraticDeck(document.getElementById('wb-drill-host'), selectedDrillId);
+      };
+
+      /* 3. Spaced Review Queue */
+      let activeReviewMod = null;
+      let reviewResult = null;
+      const renderReview = () => {
+        const host = document.getElementById('wb-review');
+        const cur = window.TELEPHONY_CURRICULUM;
+        const prog = window.SocraticTutor.loadProgress();
+        const eligible = cur.modules.filter((m) => (prog.modules[m.id].level || 0) >= 2);
+
+        if (!eligible.length) {
+          host.innerHTML = `
+            <div class="callout">
+              <div><span class="chip" data-st="info">No review candidates yet</span></div>
+              <p>Complete the Diagnostic or pass at least one check in a module (Level &ge; 2) to unlock interleaved spaced reviews.</p>
+            </div>`;
+          return;
+        }
+
+        if (!activeReviewMod || !eligible.some((m) => m.id === activeReviewMod.id)) {
+          activeReviewMod = eligible.find((m) => window.SocraticTutor.isDueForReview(prog.modules[m.id])) || eligible[0];
+        }
+
+        const modButtons = eligible
+          .map((m) => {
+            const due = window.SocraticTutor.isDueForReview(prog.modules[m.id]) ? ' [due]' : '';
+            const pressed = m.id === activeReviewMod.id ? 'true' : 'false';
+            return `<button type="button" class="btn-toggle" aria-pressed="${pressed}" data-rev-mod="${m.id}">${m.num} ${esc(m.shortTitle)}${due}</button>`;
+          })
+          .join('');
+
+        const rev = activeReviewMod.spacedReview;
+        const opts = rev.options
+          .map((o) => {
+            let cls = 'socratic-opt';
+            if (reviewResult && reviewResult.modId === activeReviewMod.id) {
+              if (o.id === rev.correct) cls += ' is-picked-ok';
+              else if (o.id === reviewResult.picked) cls += ' is-picked-risk';
+            }
+            const dis = reviewResult && reviewResult.modId === activeReviewMod.id ? 'disabled' : '';
+            return `<button type="button" class="${cls}" data-rev-opt="${o.id}" ${dis}><span class="opt-key">${o.id.toUpperCase()}</span><span>${esc(o.text)}</span></button>`;
+          })
+          .join('');
+
+        let fb = '';
+        if (reviewResult && reviewResult.modId === activeReviewMod.id) {
+          fb = reviewResult.passed
+            ? `<div class="socratic-feedback" data-st="ok"><div><span class="chip" data-st="ok">Review Passed</span> — next review scheduled in ${reviewResult.next >= 4 ? '21' : '7'} days.</div><div>${esc(rev.reveal)}</div></div>`
+            : `<div class="socratic-feedback" data-st="risk"><div><span class="chip" data-st="risk">Review Missed</span> — level honestly lowered ${reviewResult.prev}/5 &rarr; ${reviewResult.next}/5. Revisit <a href="./${activeReviewMod.href}">Module ${activeReviewMod.num}</a>.</div><div>${esc(rev.reveal)}</div></div>`;
+        }
+
+        host.innerHTML = `
+          <div class="socratic-panel">
+            <div class="socratic-head">
+              <span class="sec-label">Cold Recall Review · Module ${activeReviewMod.num}</span>
+              <span class="chip" data-st="warn">Miss lowers level by 1</span>
+            </div>
+            <div class="socratic-body">
+              <div class="btn-row">${modButtons}</div>
+              <h3 class="socratic-q">${esc(rev.prompt)}</h3>
+              <div class="socratic-options">${opts}</div>
+              ${fb}
+            </div>
+          </div>`;
+
+        host.querySelectorAll('[data-rev-mod]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeReviewMod = cur.modules.find((m) => m.id === btn.dataset.revMod);
+            reviewResult = null;
+            renderReview();
+          });
+        });
+
+        host.querySelectorAll('[data-rev-opt]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const picked = btn.dataset.revOpt;
+            const passed = picked === rev.correct;
+            const res = window.SocraticTutor.recordReviewResult(activeReviewMod.id, passed);
+            reviewResult = { modId: activeReviewMod.id, picked, passed, prev: res.prev, next: res.next };
+            renderAll();
+          });
+        });
+      };
+
+      /* 4. Final Mixed Exam */
+      let examState = { started: false, idx: 0, answers: {}, done: false };
+      const renderExam = () => {
+        const host = document.getElementById('wb-exam');
+        const cur = window.TELEPHONY_CURRICULUM;
+        const prog = window.SocraticTutor.loadProgress();
+        const st = window.SocraticTutor.overallStats(prog);
+        const qs = cur.finalExam.questions;
+
+        if (!examState.started && !examState.done) {
+          const ready = st.masteredCount >= st.moduleCount;
+          host.innerHTML = `
+            <div class="socratic-panel">
+              <div class="socratic-head">
+                <span class="sec-label">${esc(cur.finalExam.title)}</span>
+                ${
+                  prog.exam.passed
+                    ? `<span class="chip" data-st="ok">Passed (${esc(prog.exam.score)})</span>`
+                    : ready
+                    ? '<span class="chip" data-st="ok">All Modules Ready</span>'
+                    : `<span class="chip" data-st="warn">${st.masteredCount}/${st.moduleCount} modules at target</span>`
+                }
+              </div>
+              <div class="socratic-body">
+                <p class="socratic-context" style="margin:0;">${esc(cur.finalExam.description)}</p>
+                <div class="btn-row">
+                  <button type="button" class="btn-primary" id="btn-start-exam">${prog.exam.passed ? 'Retake Final Exam' : 'Start Final Mixed Exam (9 Questions)'}</button>
+                </div>
+              </div>
+            </div>`;
+          host.querySelector('#btn-start-exam').addEventListener('click', () => {
+            examState = { started: true, idx: 0, answers: {}, done: false };
+            renderExam();
+          });
+          return;
+        }
+
+        if (examState.done) {
+          let correctCount = 0;
+          let capstoneOk = false;
+          const breakdown = qs
+            .map((q) => {
+              const ok = examState.answers[q.id] === q.correct;
+              if (ok) correctCount += 1;
+              if (q.isCapstone && ok) capstoneOk = true;
+              return `<tr><td>${esc(q.prompt.slice(0, 68))}…</td><td><span class="chip" data-st="${ok ? 'ok' : 'risk'}">${ok ? 'Pass' : 'Miss'}</span></td><td>${esc(q.explanation)}</td></tr>`;
+            })
+            .join('');
+          const passed = correctCount >= 8 && capstoneOk;
+          host.innerHTML = `
+            <div class="socratic-panel">
+              <div class="socratic-head">
+                <span class="sec-label">Exam Score: ${correctCount} / ${qs.length}</span>
+                <span class="chip" data-st="${passed ? 'ok' : 'risk'}">${passed ? 'Passed Course Assessment' : 'Return to Weak Modules'}</span>
+              </div>
+              <div class="socratic-body">
+                <div class="table-wrap">
+                  <table class="ve-table">
+                    <thead><tr><th>Question</th><th>Result</th><th>Primary-Source Explanation</th></tr></thead>
+                    <tbody>${breakdown}</tbody>
+                  </table>
+                </div>
+                <div class="btn-row">
+                  <button type="button" class="btn" id="btn-redo-exam">Retry Exam</button>
+                </div>
+              </div>
+            </div>`;
+          host.querySelector('#btn-redo-exam').addEventListener('click', () => {
+            examState = { started: true, idx: 0, answers: {}, done: false };
+            renderExam();
+          });
+          return;
+        }
+
+        const q = qs[examState.idx];
+        const opts = q.options
+          .map(
+            (o) => `<button type="button" class="socratic-opt" data-exam-opt="${o.id}"><span class="opt-key">${o.id.toUpperCase()}</span><span>${esc(o.text)}</span></button>`
+          )
+          .join('');
+        host.innerHTML = `
+          <div class="socratic-panel">
+            <div class="socratic-head">
+              <span class="sec-label">Exam Question ${examState.idx + 1} of ${qs.length}</span>
+              ${q.isCapstone ? '<span class="chip" data-st="warn">2 a.m. Capstone</span>' : '<span class="chip" data-st="info">Closed-book</span>'}
+            </div>
+            <div class="socratic-body">
+              <h3 class="socratic-q">${esc(q.prompt)}</h3>
+              <div class="socratic-options">${opts}</div>
+            </div>
+          </div>`;
+        host.querySelectorAll('[data-exam-opt]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            examState.answers[q.id] = btn.dataset.examOpt;
+            if (examState.idx < qs.length - 1) {
+              examState.idx += 1;
+              renderExam();
+            } else {
+              examState.done = true;
+              let score = 0;
+              let capOk = false;
+              for (const item of qs) {
+                if (examState.answers[item.id] === item.correct) {
+                  score += 1;
+                  if (item.isCapstone) capOk = true;
+                }
+              }
+              window.SocraticTutor.recordExamResult(score, qs.length, score >= 8 && capOk);
+              renderAll();
+            }
+          });
+        });
+      };
+
+      /* 5. Sync + Handoff */
+      const renderSync = () => {
+        const prog = window.SocraticTutor.loadProgress();
+        document.getElementById('handoff-preview').textContent = window.SocraticTutor.buildAiHandoff(prog);
+      };
+
+      const renderAll = () => {
+        window.SocraticTutor.renderSkillMap(document.getElementById('wb-skill-map'), { pathPrefix: './' });
+        renderDiagnostic();
+        renderDrill();
+        renderReview();
+        renderExam();
+        renderSync();
+      };
+
+      document.addEventListener('DOMContentLoaded', () => {
+        renderAll();
+
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+          const data = JSON.stringify(window.SocraticTutor.loadProgress(), null, 2) + '\n';
+          const blob = new Blob([data], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'progress.json';
+          a.click();
+          URL.revokeObjectURL(url);
+          document.getElementById('sync-status').textContent = 'Downloaded progress.json — place at tutor/progress.json to sync with `make status`.';
+        });
+
+        document.getElementById('input-import-json').addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const text = await file.text();
+            window.SocraticTutor.importProgressJson(text);
+            document.getElementById('sync-status').textContent = `Imported ${file.name} successfully.`;
+            renderAll();
+          } catch (err) {
+            document.getElementById('sync-status').textContent = `Import failed: ${err.message}`;
+          }
+          e.target.value = '';
+        });
+
+        document.getElementById('btn-reset-progress').addEventListener('click', () => {
+          if (!window.confirm('Reset all local mastery levels, diagnostic answers, and lab records back to 0?')) return;
+          diagActive = false;
+          examState = { started: false, idx: 0, answers: {}, done: false };
+          window.SocraticTutor.resetProgress();
+          renderAll();
+        });
+
+        document.getElementById('btn-copy-handoff').addEventListener('click', async (e) => {
+          const btn = e.currentTarget;
+          const text = window.SocraticTutor.buildAiHandoff(window.SocraticTutor.loadProgress());
+          try {
+            await navigator.clipboard.writeText(text);
+            btn.textContent = 'Copied Handoff';
+            setTimeout(() => (btn.textContent = 'Copy Handoff Block'), 1800);
+          } catch {
+            window.prompt('Copy AI Socratic Handoff:', text);
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

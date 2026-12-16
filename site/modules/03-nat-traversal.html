@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Module 03 · The NAT Wall: One-Way Audio, SIP ALG &amp; ICE/STUN/TURN — Telephony to SIP PBX</title>
+  <meta name="description" content="Why NAT breaks SIP signaling and RTP media independently, why SIP ALG corrupts VoIP, Symmetric RTP latching, STUN failure on Symmetric NAT, and RTPEngine/TURN relays." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/ve-paper.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark" aria-hidden="true">SIP</span>
+        <span>Telephony to SIP PBX</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-sub">Module 03</span>
+      </a>
+      <nav class="header-nav" aria-label="Primary navigation">
+        <a class="nav-link" href="../index.html">Overview</a>
+        <a class="nav-link" href="../tutor.html">Socratic Workbench</a>
+        <a class="nav-link" href="#lab">Live Lab</a>
+        <a class="nav-link" href="#checks">Socratic Checks</a>
+        <a class="skill-pill" href="../tutor.html">
+          <span class="skill-pill-dot" aria-hidden="true"></span>
+          <span data-skill-pill>Mastery 0% (0/8)</span>
+        </a>
+        <button class="btn-ghost" type="button" data-theme-toggle aria-pressed="false">Dark Ink</button>
+      </nav>
+    </div>
+  </header>
+
+  <nav class="ve-toc" aria-label="Module 03 sections">
+    <div class="ve-toc-inner">
+      <div class="ve-toc-links">
+        <a href="#answer">The NAT Wall</a>
+        <a href="#four-cases">Four NAT Cases</a>
+        <a href="#two-breaks">Signaling vs Media</a>
+        <a href="#lab">Lab 03 Debugger</a>
+        <a href="#checks">Socratic Checks</a>
+      </div>
+      <span class="pos">1 / 5</span>
+    </div>
+  </nav>
+
+  <main class="page-shell">
+    <!-- FIRST VIEWPORT = THE ANSWER -->
+    <header id="answer">
+      <div class="eyebrow">Act II · Module 03 · RFC 3581 · RFC 5389 · RFC 5766 · RFC 8445</div>
+      <h1>NAT rewrites the outer IP header, <span class="num">not</span> the private IP inside SDP — causing <span class="num">one-way audio</span>.</h1>
+      <p class="lead">
+        Everything works on a flat office LAN. Put one phone behind home Network Address Translation (NAT) and a PBX in the cloud, and suddenly the PBX hears Alice while Alice hears dead silence — or two NAT'd phones hear nothing at all. Fixing NAT cleanly means repairing <b>SIP signaling</b> and <b>RTP media</b> separately without trusting a router's SIP ALG.
+      </p>
+      <div class="meta-line">
+        <span>Primary sources: RFC 3581 (rport) · RFC 5389 (STUN) · RFC 5766 (TURN) · RFC 8445 (ICE)</span>
+        <span>Python companion: <code>make lab-04</code></span>
+      </div>
+    </header>
+
+    <!-- SECTION 1: SMALL MULTIPLES (.cases) OF THE 4 NAT PATTERNS -->
+    <section id="four-cases" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">01 · Four Failure &amp; Fix Topologies</span>
+        <h2>Compare all four NAT scenarios in identical coordinates — spot where RTP stops</h2>
+      </div>
+
+      <div class="reading-grid">
+        <div class="prose">
+          <p>
+            When <span class="term" data-ref="nat-alice">Alice sits behind NAT</span> at <code>192.168.1.50</code>, she writes her own LAN IP into <span class="term" data-ref="sdp-c">SDP <code>c=IN IP4 192.168.1.50</code></span>. Her outbound audio (<span class="term" data-ref="rtp-a-to-b">Alice &rarr; PBX</span>) succeeds because the cloud PBX has a public IP. The PBX's return audio (<span class="term" data-ref="rtp-b-to-a">PBX &rarr; Alice</span>) drops unrouted — producing classic <strong>one-way audio</strong>.
+          </p>
+          <p>
+            When <em>both</em> peers sit behind <span class="term" data-ref="edm-nat">Symmetric (Endpoint-Dependent) NAT</span>, <span class="term" data-ref="stun">STUN</span> learns a port valid only for the STUN server, and peer-to-peer <span class="term" data-ref="sym-rtp">Symmetric RTP</span> deadlocks because both sides wait for the other's first packet. Only a public <span class="term" data-ref="turn-relay">RTPEngine / TURN relay</span> breaks the tie reliably.
+          </p>
+        </div>
+        <aside class="margin-note">
+          <span class="mn-title">WireGuard-to-Tailscale Bridge: The Receptionist</span>
+          Your NAT router is a building receptionist who rewrites the <em>outer envelope</em> (IP/UDP), never the private room number written inside the letter (<code>Contact</code> &amp; SDP <code>c=</code>). An <strong>EIM (Cone)</strong> receptionist reuses one sticky-note port for every destination; an <strong>EDM (Symmetric)</strong> receptionist invents a fresh port per destination, breaking STUN. <strong>SIP ALG</strong> is a rogue mail clerk slicing envelopes open with broken regex. <strong>TURN</strong> is telephony's <strong>DERP</strong>.
+        </aside>
+      </div>
+
+      <figure class="ve-figure" aria-label="Small multiples comparing four NAT audio topologies in identical layout">
+        <div class="cases">
+          <!-- Case 1: Public <-> Public -->
+          <div class="case-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+              <h4>1. Public &harr; Public</h4>
+              <span class="chip" data-st="ok">Two-Way</span>
+            </div>
+            <svg viewBox="0 0 260 150" role="img" aria-label="Public to Public call with bidirectional green RTP audio">
+              <defs>
+                <marker id="m3-c1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
+                </marker>
+              </defs>
+              <g class="ve-n">
+                <rect class="box" x="8" y="28" width="68" height="44" rx="4" />
+                <text x="42" y="47" text-anchor="middle" font-size="11" font-weight="600">Alice</text>
+                <text x="42" y="61" text-anchor="middle" font-size="9" class="mono dim">Public IP</text>
+              </g>
+              <g class="ve-n">
+                <rect class="box" x="184" y="28" width="68" height="44" rx="4" />
+                <text x="218" y="47" text-anchor="middle" font-size="11" font-weight="600">Bob / PBX</text>
+                <text x="218" y="61" text-anchor="middle" font-size="9" class="mono dim">Public IP</text>
+              </g>
+              <path class="ve-e is-ok" d="M 78 42 L 180 42" style="color:var(--ok)" marker-end="url(#m3-c1)" />
+              <path class="ve-e is-ok" d="M 182 58 L 80 58" style="color:var(--ok)" marker-end="url(#m3-c1)" />
+              <text x="130" y="34" text-anchor="middle" font-size="9.5" class="mono" fill="var(--ok)">RTP A &rarr; B</text>
+              <text x="130" y="72" text-anchor="middle" font-size="9.5" class="mono" fill="var(--ok)">RTP B &rarr; A</text>
+              <text x="130" y="108" text-anchor="middle" font-size="9.5" class="mono dim">Both SDP c= lines are</text>
+              <text x="130" y="122" text-anchor="middle" font-size="9.5" class="mono dim">globally routable.</text>
+            </svg>
+          </div>
+
+          <!-- Case 2: NAT -> Public One-Way Audio -->
+          <div class="case-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+              <h4>2. NAT &rarr; Public (Naive)</h4>
+              <span class="chip" data-st="warn">One-Way</span>
+            </div>
+            <svg viewBox="0 0 260 150" role="img" aria-label="NAT to Public call showing green outbound audio from Alice to PBX and red blocked return audio addressed to private IP 192.168.1.50">
+              <defs>
+                <marker id="m3-c2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
+                </marker>
+              </defs>
+              <g class="ve-n" data-ref="nat-alice">
+                <rect class="box" x="6" y="28" width="60" height="44" rx="4" />
+                <text x="36" y="47" text-anchor="middle" font-size="10.5" font-weight="600">Alice</text>
+                <text x="36" y="61" text-anchor="middle" font-size="8.5" class="mono dim">192.168.1.50</text>
+              </g>
+              <g class="ve-n is-dashed" data-ref="nat-alice">
+                <rect class="box" x="78" y="24" width="38" height="52" rx="4" />
+                <text x="97" y="47" text-anchor="middle" font-size="9.5" class="mono" font-weight="600">NAT</text>
+                <text x="97" y="61" text-anchor="middle" font-size="8.5" class="mono dim">EIM</text>
+              </g>
+              <g class="ve-n">
+                <rect class="box" x="188" y="28" width="66" height="44" rx="4" />
+                <text x="221" y="47" text-anchor="middle" font-size="10.5" font-weight="600">Cloud PBX</text>
+                <text x="221" y="61" text-anchor="middle" font-size="8.5" class="mono dim">203.0.113.10</text>
+              </g>
+              <path class="ve-e is-ok" data-ref="rtp-a-to-b" d="M 66 40 L 184 40" style="color:var(--ok)" marker-end="url(#m3-c2)" />
+              <text x="150" y="33" text-anchor="middle" font-size="9" class="mono" fill="var(--ok)">PBX hears Alice</text>
+
+              <g data-ref="rtp-b-to-a sdp-c">
+                <path class="ve-e is-risk" d="M 188 60 L 136 60" style="color:var(--risk)" />
+                <text x="128" y="65" text-anchor="middle" font-size="13" font-weight="700" fill="var(--risk)">✕</text>
+                <text x="130" y="102" text-anchor="middle" font-size="9.5" class="mono" fill="var(--risk)">c=192.168.1.50 unroutable</text>
+                <text x="130" y="118" text-anchor="middle" font-size="9" class="mono dim">Alice hears dead silence</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Case 3: Sym <-> Sym No Audio -->
+          <div class="case-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+              <h4>3. Sym &harr; Sym (No Relay)</h4>
+              <span class="chip" data-st="risk">No Audio</span>
+            </div>
+            <svg viewBox="0 0 260 150" role="img" aria-label="Symmetric NAT to Symmetric NAT call showing both RTP directions blocked because STUN ports mismatch and Symmetric RTP deadlocks">
+              <g class="ve-n">
+                <rect class="box" x="6" y="28" width="50" height="44" rx="4" />
+                <text x="31" y="53" text-anchor="middle" font-size="10" font-weight="600">Alice</text>
+              </g>
+              <g class="ve-n is-risk" data-ref="edm-nat stun">
+                <rect class="box" x="64" y="24" width="40" height="52" rx="4" />
+                <text x="84" y="47" text-anchor="middle" font-size="9" class="mono" font-weight="600">EDM</text>
+                <text x="84" y="61" text-anchor="middle" font-size="8.5" class="mono dim">Sym</text>
+              </g>
+              <g class="ve-n is-risk" data-ref="edm-nat stun">
+                <rect class="box" x="156" y="24" width="40" height="52" rx="4" />
+                <text x="176" y="47" text-anchor="middle" font-size="9" class="mono" font-weight="600">EDM</text>
+                <text x="176" y="61" text-anchor="middle" font-size="8.5" class="mono dim">Sym</text>
+              </g>
+              <g class="ve-n">
+                <rect class="box" x="204" y="28" width="50" height="44" rx="4" />
+                <text x="229" y="53" text-anchor="middle" font-size="10" font-weight="600">Bob</text>
+              </g>
+              <g data-ref="edm-nat stun sym-rtp">
+                <path class="ve-e is-risk" d="M 104 42 L 144 42" style="color:var(--risk)" />
+                <text x="150" y="46" text-anchor="middle" font-size="12" font-weight="700" fill="var(--risk)">✕</text>
+                <path class="ve-e is-risk" d="M 156 58 L 116 58" style="color:var(--risk)" />
+                <text x="110" y="62" text-anchor="middle" font-size="12" font-weight="700" fill="var(--risk)">✕</text>
+                <text x="130" y="102" text-anchor="middle" font-size="9.5" class="mono" fill="var(--risk)">STUN port mismatches dst;</text>
+                <text x="130" y="118" text-anchor="middle" font-size="9" class="mono dim">Sym-RTP deadlocks both ways</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Case 4: Fixed via RTPEngine / ICE+TURN -->
+          <div class="case-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+              <h4>4. RTPEngine / TURN</h4>
+              <span class="chip" data-st="ok">Two-Way</span>
+            </div>
+            <svg viewBox="0 0 260 150" role="img" aria-label="Symmetric NAT to Symmetric NAT repaired via public RTPEngine or TURN media relay with bidirectional green audio">
+              <defs>
+                <marker id="m3-c4" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
+                </marker>
+              </defs>
+              <g class="ve-n">
+                <rect class="box" x="6" y="28" width="52" height="44" rx="4" />
+                <text x="32" y="48" text-anchor="middle" font-size="10" font-weight="600">Alice</text>
+                <text x="32" y="62" text-anchor="middle" font-size="8.5" class="mono dim">EDM</text>
+              </g>
+              <g class="ve-n is-ok" data-ref="turn-relay sym-rtp">
+                <rect class="box" x="92" y="20" width="76" height="60" rx="5" />
+                <text x="130" y="42" text-anchor="middle" font-size="10" font-weight="600">RTPEngine</text>
+                <text x="130" y="55" text-anchor="middle" font-size="9" class="mono" fill="var(--ok)">/ TURN</text>
+                <text x="130" y="69" text-anchor="middle" font-size="8" class="mono dim">Public Relay</text>
+              </g>
+              <g class="ve-n">
+                <rect class="box" x="202" y="28" width="52" height="44" rx="4" />
+                <text x="228" y="48" text-anchor="middle" font-size="10" font-weight="600">Bob</text>
+                <text x="228" y="62" text-anchor="middle" font-size="8.5" class="mono dim">EDM</text>
+              </g>
+              <g data-ref="turn-relay sym-rtp">
+                <path class="ve-e is-ok" d="M 60 44 L 89 44" style="color:var(--ok)" marker-end="url(#m3-c4)" marker-start="url(#m3-c4)" />
+                <path class="ve-e is-ok" d="M 171 44 L 200 44" style="color:var(--ok)" marker-end="url(#m3-c4)" marker-start="url(#m3-c4)" />
+                <text x="130" y="104" text-anchor="middle" font-size="9.5" class="mono" fill="var(--ok)">Both punch out to public IP</text>
+                <text x="130" y="119" text-anchor="middle" font-size="9" class="mono dim">Relay latches both pinholes</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+        <figcaption>
+          <span class="fig-n"></span>
+          <span>
+            Small multiples in identical coordinates: <span class="term" data-ref="nat-alice">Alice's NAT</span> breaks return RTP (<span class="term" data-ref="rtp-b-to-a">Case 2</span>); dual <span class="term" data-ref="edm-nat">Symmetric NAT</span> breaks <span class="term" data-ref="stun">STUN</span> and peer-to-peer <span class="term" data-ref="sym-rtp">Symmetric RTP</span> (<span class="term" data-ref="edm-nat">Case 3</span>) until a public <span class="term" data-ref="turn-relay">RTPEngine / TURN</span> relay anchors both sides.
+          </span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- SECTION 2: SIGNALING VS MEDIA NAT TOOLKIT & WHY SIP ALG FAILS -->
+    <section id="two-breaks" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">02 · The NAT Toolkit</span>
+        <h2>Fix signaling with Via;rport and keepalives; fix media with Symmetric RTP, ICE, and TURN — never SIP ALG</h2>
+      </div>
+
+      <div class="prose">
+        <p>
+          Because SIP and RTP travel on separate UDP sockets, NAT causes <strong>two independent failures</strong>. Fixing only signaling produces a call that rings and answers with one-way or zero audio. Fixing only media fails to ring inbound calls after the router's 30–60&nbsp;second UDP NAT pinhole expires.
+        </p>
+      </div>
+
+      <div class="table-wrap">
+        <table class="ve-table">
+          <thead>
+            <tr>
+              <th>Layer</th>
+              <th>Mechanism</th>
+              <th>How It Works</th>
+              <th>Where It Fails / Caveats</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Signaling</td>
+              <td><code>Via;rport</code> + <code>received=</code> (RFC 3581)</td>
+              <td>Server records the true observed outer <code>src_ip:src_port</code> instead of trusting the private IP inside <code>Via</code>, plus 25–30&nbsp;s CRLF/OPTIONS keepalives.</td>
+              <td>Solves SIP responses and inbound reachability only; does <em>not</em> rewrite RTP addresses in SDP.</td>
+            </tr>
+            <tr>
+              <td>Media</td>
+              <td><span class="term" data-ref="sym-rtp">Symmetric RTP Latching</span></td>
+              <td>Public PBX/SBC ignores private <span class="term" data-ref="sdp-c">SDP <code>c=</code></span>, waits for Alice's first inbound RTP packet, and sends return RTP straight back through that exact NAT pinhole.</td>
+              <td>Requires at least one public anchor — two NAT'd phones waiting on each other deadlock in silence.</td>
+            </tr>
+            <tr>
+              <td>Media</td>
+              <td><span class="term" data-ref="stun">STUN</span> (RFC 5389)</td>
+              <td>Phone queries a public STUN server to learn its outer reflexive <code>IP:port</code> and places it in SDP.</td>
+              <td>Works on Cone (EIM) NAT; fails behind <span class="term" data-ref="edm-nat">Symmetric (EDM) NAT</span> where each destination gets a new external port.</td>
+            </tr>
+            <tr>
+              <td>Media</td>
+              <td><span class="term" data-ref="turn-relay">ICE + TURN / RTPEngine</span> (RFC 8445 / 5766)</td>
+              <td>Gathers <code>host</code>, <code>srflx</code> (STUN), and <code>relay</code> (TURN) candidates, or anchors all RTP through a public kernel-mode RTPEngine.</td>
+              <td>Guaranteed fallback for any NAT combination, at the cost of media relay bandwidth and minor added RTT.</td>
+            </tr>
+            <tr>
+              <td>Anti-Pattern</td>
+              <td><strong>Router SIP ALG</strong></td>
+              <td>NAT router tries to regex-edit SIP <code>Contact</code> and SDP <code>c=</code> headers mid-flight.</td>
+              <td>Corrupts <code>Content-Length</code>, breaks TLS/WSS (cannot inspect encrypted SIP), and collides with server NAT logic. <strong>Disable it.</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 3: INTERACTIVE LAB 03 — ONE-WAY AUDIO & NAT TRAVERSAL DEBUGGER -->
+    <section id="lab" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">03 · Interactive Instrument</span>
+        <h2>Lab 03: Reproduce One-Way Audio &amp; Sym-to-Sym silence, then repair both without SIP ALG</h2>
+      </div>
+
+      <div class="prose">
+        <p>
+          Start from the classic office-to-cloud failure (<strong>Cone NAT &rarr; Public PBX</strong>) where the PBX hears Alice but Alice hears silence. Fix it without SIP ALG, then switch both sides to <strong>Symmetric (EDM) NAT</strong> to observe why STUN and direct Symmetric RTP both collapse — and restore clean two-way audio with a public RTPEngine / TURN relay.
+        </p>
+      </div>
+
+      <figure class="ve-figure" id="lab-03-root" aria-label="Interactive One-Way Audio and NAT Traversal Debugger">
+        <div class="ve-frame">
+          <div class="ve-frame-head">
+            <span class="ve-frame-title">One-Way Audio &amp; NAT Traversal Topology Debugger</span>
+            <span id="lab3-badge"><span class="chip" data-st="info">Lab Challenge In Progress</span></span>
+          </div>
+
+          <div class="ve-stage">
+            <svg id="lab3-svg" viewBox="0 0 920 328" role="img" aria-label="Live interactive NAT traversal diagram showing Alice, optional NAT routers, SIP Proxy or RTPEngine relay, Bob or Cloud PBX, and animated green or red blocked RTP media paths">
+              <defs>
+                <marker id="lab3-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
+                </marker>
+              </defs>
+              <g id="lab3-scene"></g>
+              <!-- Persistent flow paths so ve-kit animates smooth RTP dots whenever active -->
+              <path id="lab3-flow-ab" class="ve-e is-ok" data-flow="ve-dot-rtp" data-every="460" data-flow-active="false" d="M 0 0 L 0 0" style="color:var(--ok);opacity:0;" />
+              <path id="lab3-flow-ba" class="ve-e is-ok" data-flow="ve-dot-rtp" data-every="460" data-flow-active="false" d="M 0 0 L 0 0" style="color:var(--ok);opacity:0;" />
+              <g class="ve-dots"></g>
+            </svg>
+          </div>
+
+          <div class="kpis">
+            <div class="kpi">
+              <span class="kpi-label">SIP Signaling</span>
+              <span class="kpi-val is-ok" id="lab3-kpi-sig">200 OK</span>
+              <span class="kpi-sub" id="lab3-kpi-sig-sub">rport active</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Alice &rarr; Bob</span>
+              <span class="kpi-val is-ok" id="lab3-kpi-ab">Audio OK</span>
+              <span class="kpi-sub" id="lab3-kpi-ab-sub">Outbound RTP</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Bob &rarr; Alice</span>
+              <span class="kpi-val is-risk" id="lab3-kpi-ba">Blocked</span>
+              <span class="kpi-sub" id="lab3-kpi-ba-sub">192.168.1.50 drop</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Call Verdict</span>
+              <span class="kpi-val is-warn" id="lab3-kpi-verdict">One-Way</span>
+              <span class="kpi-sub" id="lab3-kpi-verdict-sub">Check SDP c=</span>
+            </div>
+          </div>
+
+          <div class="lab-panel">
+            <div class="lab-grid">
+              <div class="control-group">
+                <label for="lab3-caller-nat">Caller (Alice) Network</label>
+                <select id="lab3-caller-nat">
+                  <option value="public">Public IP (198.51.100.12)</option>
+                  <option value="cone" selected>Cone NAT — EIM (192.168.1.50)</option>
+                  <option value="sym">Symmetric NAT — EDM (192.168.1.50)</option>
+                </select>
+              </div>
+
+              <div class="control-group">
+                <label for="lab3-callee-nat">Callee (Bob / PBX) Network</label>
+                <select id="lab3-callee-nat">
+                  <option value="public" selected>Public Cloud PBX (203.0.113.10)</option>
+                  <option value="cone">Cone NAT — EIM (10.0.4.20)</option>
+                  <option value="sym">Symmetric NAT — EDM (10.0.4.20)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>NAT Traversal Controls (toggle mechanisms)</label>
+              <div class="btn-row">
+                <button type="button" class="btn-toggle" id="lab3-tog-rport" aria-pressed="true">Via;rport (RFC 3581)</button>
+                <button type="button" class="btn-toggle" id="lab3-tog-symrtp" aria-pressed="false">Symmetric RTP (Latch)</button>
+                <button type="button" class="btn-toggle" id="lab3-tog-stun" aria-pressed="false">STUN (RFC 5389)</button>
+                <button type="button" class="btn-toggle" id="lab3-tog-relay" aria-pressed="false">RTPEngine / TURN Relay</button>
+                <button type="button" class="btn-toggle" id="lab3-tog-alg" aria-pressed="false">SIP ALG (Router Hack)</button>
+              </div>
+            </div>
+
+            <div class="split-2">
+              <pre id="lab3-sdp-a"><code></code></pre>
+              <pre id="lab3-sdp-b"><code></code></pre>
+            </div>
+
+            <div class="lab-readout" id="lab3-readout"></div>
+            <div class="btn-row" id="lab3-milestones" aria-label="Lab 03 verification checkpoints"></div>
+          </div>
+        </div>
+        <figcaption>
+          <span class="fig-n"></span>
+          <span>
+            Inspect live <span class="term" data-ref="sdp-c">SDP <code>c=IN IP4</code></span> rewrites and watch <span class="term" data-ref="rtp-a-to-b">Alice &rarr; Bob</span> and <span class="term" data-ref="rtp-b-to-a">Bob &rarr; Alice</span> audio streams succeed or drop across EIM Cone and <span class="term" data-ref="edm-nat">EDM Symmetric</span> NAT boundaries.
+          </span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- SECTION 4: SOCRATIC CHECKS -->
+    <section id="checks" class="section-block">
+      <div class="sec-head">
+        <span class="sec-label">04 · Socratic Checks</span>
+        <h2>Defend one-way audio direction, STUN failure on EDM, and Symmetric-RTP deadlock</h2>
+      </div>
+      <div class="prose">
+        <p>
+          Before building a SIP PBX core in Module 04, verify that you can predict exact audio direction from an SDP pair and explain why peer-to-peer Symmetric RTP deadlocks without a public anchor.
+        </p>
+      </div>
+      <div data-socratic-module="m3-nat-traversal"></div>
+
+      <div class="callout">
+        <div><span class="chip" data-st="info">Python Stdlib Companion Lab</span></div>
+        <p>
+          Simulate EIM vs EDM NAT routers, reproduce one-way audio, and implement <code>rport</code> + Symmetric RTP latching + TURN relay fallback in Python with <code>make lab-04</code> (<code>labs/04-nat-symmetric-rtp</code>).
+        </p>
+      </div>
+    </section>
+
+    <nav class="module-pager" aria-label="Module navigation">
+      <a class="btn" href="./02-sdp-rtp-quality.html">&larr; Module 02: SDP, RTP &amp; Voice Quality</a>
+      <a class="btn-primary" href="./04-proxy-vs-b2bua.html">Module 04: Proxy vs B2BUA Core &rarr;</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>Module 03 · NAT Traversal &amp; One-Way Audio · RFC 3581 / 5389 / 5766 / 8445</span>
+      <span><a href="../tutor.html">Socratic Workbench</a> · <a href="./04-proxy-vs-b2bua.html">Next Module &rarr;</a></span>
+    </div>
+  </footer>
+
+  <script src="../js/ve-kit.js"></script>
+  <script src="../js/curriculum-data.js"></script>
+  <script src="../js/socratic-engine.js"></script>
+  <script src="../js/labs/lab-03-nat-debugger.js"></script>
+</body>
+</html>
